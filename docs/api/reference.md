@@ -1,331 +1,33 @@
 # **Referência da API**
 
-Interface pública da biblioteca. **Cada seção é dona dos seus próprios nomes** — nada de leitor ou
-serializador é reexportado no topo de `filings_cvm`:
+Interface pública da biblioteca. **Cada seção é dona dos seus próprios nomes** — nenhum leitor
+é reexportado no topo de `opendata_cvm`:
 
 | o que | importe de |
 |---|---|
-| um **leitor** (ingestion) | `filings_cvm.ingestion.<portal_root>` — os **24 roots** do portal |
-| um **serializador** (submission) | `filings_cvm.submission` |
-| `RetryPolicy` | `filings_cvm` |
+| um **leitor** (ingestion) | `opendata_cvm.ingestion.<portal_root>` — os **24 roots** do portal |
+| `RetryPolicy` | `opendata_cvm` |
 
 ```python
-from filings_cvm.ingestion.cia_aberta import FreCiaAbertaAuditorReader
-from filings_cvm.submission import InformeDiario
-from filings_cvm import RetryPolicy
+from opendata_cvm.ingestion.cia_aberta import FreCiaAbertaAuditorReader
+from opendata_cvm import RetryPolicy
 ```
 
 > ⚠️ **Mudança incompatível na 0.26.0.** Antes, os 216 leitores eram reexportados num namespace
-> **plano** em `filings_cvm` e em `filings_cvm.ingestion`, e
-> `from filings_cvm import <Leitor>` funcionava. Agora levanta `ImportError`. Troque pelo
+> **plano** em `opendata_cvm` e em `opendata_cvm.ingestion`, e
+> `from opendata_cvm import <Leitor>` funcionava. Agora levanta `ImportError`. Troque pelo
 > **portal root** que é dono do leitor — o mesmo agrupamento que a
 > [CVM usa no portal](https://dados.cvm.gov.br/dados) e que esta página segue. A tabela de cada
 > seção abaixo nomeia o root de cada leitor.
-> **Veja também:** [Uso](../usage.md) · Envio: [Perfil Mensal](../submission/perfil_mensal.md), [Informe Diário](../submission/informe_diario.md), [Informe Quadrimestral](../submission/informe_quadrimestral.md), [Informe Trimestral V1](../submission/informe_trimestral_v1.md), [Lâmina V3](../submission/lamina.md), [Extrato V3](../submission/extrato.md), [Informe de Fundo 157](../submission/inf_fundo_157.md), [CDA V4](../submission/cda.md), [Informe Mensal INR](../submission/inr_mensal.md) · Leitura: [Informe Diário FIF](../ingestion/informe_diario.md), [CDA FIF](../ingestion/cda.md), [Lâmina carteira FIF](../ingestion/lamina_carteira.md), [Lâmina FIF](../ingestion/lamina.md), [CAD/FI](../ingestion/cadastro_fi.md), [Registro RCVM 175](../ingestion/registro.md), [CAD/FI histórico](../ingestion/cad_fi_hist.md), [Informe Mensal FIDC](../ingestion/inf_mensal_fidc.md), [Informe Mensal FII](../ingestion/inf_mensal_fii.md), [DFIN FII](../ingestion/dfin_fii.md), [Informe Trimestral FII](../ingestion/inf_trimestral_fii.md), [Informe Anual FII](../ingestion/inf_anual_fii.md), [Informes periódicos FIP](../ingestion/inf_fip.md)
+> **Veja também:** [Uso](../usage.md) · Leitura: [Informe Diário FIF](../ingestion/informe_diario.md), [CDA FIF](../ingestion/cda.md), [Lâmina carteira FIF](../ingestion/lamina_carteira.md), [Lâmina FIF](../ingestion/lamina.md), [CAD/FI](../ingestion/cadastro_fi.md), [Registro RCVM 175](../ingestion/registro.md), [CAD/FI histórico](../ingestion/cad_fi_hist.md), [Informe Mensal FIDC](../ingestion/inf_mensal_fidc.md), [Informe Mensal FII](../ingestion/inf_mensal_fii.md), [DFIN FII](../ingestion/dfin_fii.md), [Informe Trimestral FII](../ingestion/inf_trimestral_fii.md), [Informe Anual FII](../ingestion/inf_anual_fii.md), [Informes periódicos FIP](../ingestion/inf_fip.md)
 
 ---
-
-## Serializador
-
-### `PerfilMensal`
-
-`filings_cvm.submission.PerfilMensal`
-
-Serializa um documento validado para XML compatível com a CVM (padrão Perfil Mensal V4).
-
-#### `export(doc, output_path=None, versao="4.0") -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `PerfilMensalDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` (de forma atômica: o destino é o arquivo anterior ou o novo completo, nunca parcial; exige permissão de escrita no diretório do destino, pois o arquivo temporário é criado ao lado dele) e retorna `None`. Caso contrário, retorna a `str` XML (UTF-8 em memória). |
-| `versao` | `str` | Versão do formato colocada na tag `VERSAO`. Padrão `"4.0"`. |
-
-```python
-from filings_cvm.submission import PerfilMensal
-
-xml = PerfilMensal().export(doc)                       # retorna str
-PerfilMensal().export(doc, output_path="perfil.xml")   # grava arquivo, retorna None
-```
-
-Não há acesso à rede — apenas lógica pura e I/O de arquivo na borda.
-
-### `PerfilMensalOriginal`
-
-`filings_cvm.submission.PerfilMensalOriginal`
-
-Serializa um `PerfilMensalOriginalDocument` (padrão Perfil Mensal original, `PadraoXMLPerfil.asp`).
-Layout próprio — não é o V4 nem derivado dele, e o cabeçalho **não tem `VERSAO`**. Veja
-[Perfil Mensal original](../submission/perfil_mensal_original.md).
-
-#### `export(doc, output_path=None) -> str | None`
-
-Mesma semântica do `PerfilMensal.export` (gravação atômica em `windows-1252`), sem o parâmetro
-`versao`.
-
-### `InfFundo157`
-
-`filings_cvm.submission.InfFundo157`
-
-Serializa um documento validado para XML compatível com a CVM (padrão Informe de Fundo 157).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InfFundo157Document` | Documento totalmente validado (`header` + 1 ou mais `cotistas`). |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-```python
-from filings_cvm.submission import InfFundo157
-
-xml = InfFundo157().export(doc)
-```
-
-Namespace `urn:inffdo157`, `COD_DOC=55`. Modelos: `InfFundo157Document`, `InfFundo157Header`,
-`InfFundo157Cotista`. Decisões: veja [Informe de Fundo 157](../submission/inf_fundo_157.md).
-
-### `InformeDiario`
-
-`filings_cvm.submission.InformeDiario`
-
-Serializa um documento validado para XML compatível com a CVM (padrão Informe Diário V4).
-
-#### `export(doc, output_path=None, versao="4.0") -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InformeDiarioDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML (UTF-8 em memória). |
-| `versao` | `str` | Versão do formato colocada na tag `VERSAO`. Padrão `"4.0"`. |
-
-```python
-from filings_cvm.submission import InformeDiario
-
-xml = InformeDiario().export(doc)                          # retorna str
-InformeDiario().export(doc, output_path="informe.xml")     # grava arquivo, retorna None
-```
-
-O XML usa o namespace `urn:infdiario` e `COD_DOC=1`. Mesma borda de I/O do `PerfilMensal`.
-
-### `InformeDiarioV3`
-
-`filings_cvm.submission.InformeDiarioV3`
-
-Serializa um `InformeDiarioV3Document` para XML do padrão Informe Diário V3 (`VERSAO` 3.0, só
-`CNPJ_FDO`). `export(doc, output_path=None) -> str | None`, mesma borda de I/O do `InformeDiario`.
-Modelos: `InformeDiarioV3Document`, `InformeDiarioV3Header`, `InformeDiarioV3Inform`. Veja
-[Informe Diário V3](../submission/informe_diario_v3.md).
-
-### `Extrato`
-
-`filings_cvm.submission.Extrato`
-
-Serializa um documento validado para XML compatível com a CVM (padrão Extrato das Informações sobre o Fundo V3).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `ExtratoDocument` | Documento totalmente validado (`header` + 1 a 1000 `rows`). |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-O texto é codificado, checado como XML bem formado e limitado a 1 MB **antes** de abrir o destino:
-uma falha levanta `ValueError` e **não trunca** um arquivo já existente. `COD_DOC=41` e
-`VERSAO=3.0` são fixos no `ExtratoHeader`.
-
-```python
-from filings_cvm.submission import Extrato
-
-xml = Extrato().export(doc)                        # retorna str
-Extrato().export(doc, output_path="extrato.xml")   # grava arquivo, retorna None
-```
-
-### `Lamina`
-
-`filings_cvm.submission.Lamina`
-
-Serializa um documento validado para XML compatível com a CVM (padrão Lâmina de Fundos V3).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `LaminaDocument` | Documento totalmente validado (`header` + 1 a 70 `informs`). |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-O texto é codificado e checado como XML bem formado **antes** de abrir o destino: uma falha de
-codificação levanta `ValueError` e **não trunca** um arquivo já existente. `COD_DOC=24` e
-`VERSAO=3.0` são fixos no `LaminaHeader`; não há parâmetro `versao`.
-
-```python
-from filings_cvm.submission import Lamina
-
-xml = Lamina().export(doc)                          # retorna str
-Lamina().export(doc, output_path="lamina.xml")      # grava arquivo, retorna None
-```
-
-Modelos públicos: `LaminaDocument`, `LaminaHeader`, `LaminaInform` e os blocos
-(`LaminaCarencia`, `LaminaConversao`, `LaminaTaxaAdministracao`, `LaminaTaxaEntrada`,
-`LaminaTaxaSaida`, `LaminaDespesas`, `LaminaListaCompCarteira`, `LaminaCompCarteira`,
-`LaminaInforTabRentAnual`, `LaminaAntesInic2`, `LaminaListaTabRentAnual`, `LaminaTabRentAnual`,
-`LaminaListaTabRentMensal`, `LaminaTabRentMensal`, `LaminaTabVarDesemp`,
-`LaminaInformExemploComp`, `LaminaTabSimulDespesas`). Limites e decisões: veja
-[Lâmina V3](../submission/lamina.md).
-
-### `Cda`
-
-`filings_cvm.submission.Cda`
-
-Serializa um `CdaDocument` validado para XML compatível com a CVM (padrão CDA V4, namespace
-`urn:cda`, `COD_DOC=3`, `VERSAO=4.0`).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `CdaDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-Modelos de entrada, todos em `filings_cvm.submission`: `CdaDocument`, `CdaHeader`, `CdaInform`,
-`CdaTitPub`, `CdaCotas`, `CdaSwap`, `CdaSwapAplic`, `CdaSwapPosFim`, `CdaDemaisCodif`,
-`CdaDepPrazoTitIf`, `CdaTitAgroCredPriv`, `CdaInvExt`, `CdaDemaisNCodif`, `CdaAplic`, `CdaNegoc`,
-`CdaPosFim`, `CdaAtivoExt`, `CdaEmitter`, `CdaBankEmitter`, `CdaPosFixIndex`, `CdaRiskRating`.
-Campos, escalas e regras em [CDA V4](../submission/cda.md).
-
----
-
-### `CadastroAtivos`
-
-`filings_cvm.submission.CadastroAtivos`
-
-Serializa um `CadastroAtivosDocument` validado para XML compatível com a CVM (Atualização do
-Cadastro de Ativos, sem namespace, `COD_DOC=2`).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `CadastroAtivosDocument` | Documento totalmente validado (até 1000 linhas). |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-Modelos de entrada, em `filings_cvm.submission`: `CadastroAtivosDocument`, `CadastroAtivosHeader`,
-`CadastroAtivosRow`. Campos e regras em [Cadastro de Ativos](../submission/cadastro_ativos.md).
-
----
-
-### `InfMensalFidc`
-
-`filings_cvm.submission.InfMensalFidc`
-
-Serializa um documento validado para XML compatível com a CVM (Informe Mensal FIDC, ICVM 576, a partir de 2019-11-01). Schema em `InfMensalFidcDocument` (`InfMensalFidcHeader` + `InfMensalFidcInform`).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InfMensalFidcDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-```python
-from filings_cvm.submission import InfMensalFidc
-
-xml = InfMensalFidc().export(doc)                            # retorna str
-InfMensalFidc().export(doc, output_path="fidc.xml")          # grava arquivo, retorna None
-```
-
-Limites e regras do padrão: `docs/submission/inf_mensal_fidc.md`.
-
-
----
-
-### `InrMensal`
-
-`filings_cvm.submission.InrMensal`
-
-Serializa um `InrMensalDocument` validado para o XML do Informe Mensal de Investidor Não Residente
-(namespace `urn:infmensal`, `COD_DOC=477`). Os blocos e regras estão em
-[Informe Mensal INR](../submission/inr_mensal.md).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InrMensalDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-```python
-from filings_cvm.submission import InrMensal
-
-xml = InrMensal().export(doc)
-InrMensal().export(doc, output_path="inr_mensal.xml")
-```
-
----
-
-### `InformeQuadrimestral`
-
-`filings_cvm.submission.InformeQuadrimestral`
-
-Serializa um `InformeQuadrimestralDocument` validado para XML compatível com a CVM (Informe
-Quadrimestral V2, namespace `urn:inftrim`). Detalhes em
-[Informe Quadrimestral](../submission/informe_quadrimestral.md).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InformeQuadrimestralDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava em `windows-1252` e retorna `None`; o texto é codificado antes de abrir o arquivo. Caso contrário, retorna a `str` XML. |
-
-Modelos de schema (Pydantic): `InformeQuadrimestralDocument` (`DOC_ARQ`),
-`InformeQuadrimestralHeader` (`CAB_INFORM`), `InformeQuadrimestralInform` (`INFORM`),
-`ListaCotstCateg`, `CotistCategory` (`COTST_CATEG`), `ListaClasseCotas`, `ClasseCotas`
-(`CLASSE_COTAS`).
-
-### `InformeTrimestralV1`
-
-`filings_cvm.submission.InformeTrimestralV1`
-
-Serializa um `InformeTrimestralV1Document` validado para XML compatível com a CVM (Informe
-Trimestral V1, válido até 2017-06, namespace `urn:inftrim`). Detalhes em
-[Informe Trimestral V1](../submission/informe_trimestral_v1.md).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InformeTrimestralV1Document` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava em `windows-1252` (arquivo temporário + `os.replace`) e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-Modelos de schema (Pydantic): `InformeTrimestralV1Document` (`DOC_ARQ`),
-`InformeTrimestralV1Header` (`CAB_INFORM`), `InformeTrimestralV1Inform` (`INFORM`).
 
 ## Leitor (ingestion)
 
-### `InformePortabilidade`
-
-`filings_cvm.submission.InformePortabilidade`
-
-Serializa um `InformePortabilidadeDocument` validado para o XML do Informe de Portabilidade
-(`COD_DOC=478`, namespace `urn:portab`). Detalhes em [Informe de Portabilidade](../submission/informe_portabilidade.md).
-
-#### `export(doc, output_path=None) -> str | None`
-
-| Parâmetro | Tipo | Descrição |
-|-----------|------|-----------|
-| `doc` | `InformePortabilidadeDocument` | Documento totalmente validado. |
-| `output_path` | `str \| None` | Se informado, grava o arquivo em `windows-1252` (codificado antes de abrir o arquivo) e retorna `None`. Caso contrário, retorna a `str` XML. |
-
-```python
-from filings_cvm.submission import InformePortabilidade
-
-xml = InformePortabilidade().export(doc)
-```
-
 ### `InformeDiarioReader`
 
-`filings_cvm.ingestion.InformeDiarioReader`
+`opendata_cvm.ingestion.InformeDiarioReader`
 
 Lê o dump mensal de *open-data* do Informe Diário de fundos (`inf_diario_fi_AAAAMM`) e o devolve
 como um `DataFrame` tipado e validado por contrato.
@@ -355,14 +57,14 @@ Levanta `OSError` (falha de download), `ContractError` (CSV viola o contrato) ou
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.fi import InformeDiarioReader
+from opendata_cvm.ingestion.fi import InformeDiarioReader
 
 df_ = InformeDiarioReader(date_ref=date(2025, 1, 15)).read()
 ```
 
 ### `CdaReader`
 
-`filings_cvm.ingestion.CdaReader`
+`opendata_cvm.ingestion.CdaReader`
 
 Lê o dump mensal de *open-data* do CDA (`cda_fi_AAAAMM`), consolida os blocos de ativos
 `BLC_1`…`BLC_8` numa única granularidade (fundo × data × ativo) e traz o `VL_PATRIM_LIQ` do fundo
@@ -398,7 +100,7 @@ por fundo/data).
 from datetime import date
 from decimal import Decimal
 
-from filings_cvm.ingestion.fi import CdaReader
+from opendata_cvm.ingestion.fi import CdaReader
 
 df_ = CdaReader(date_ref=date(2025, 4, 15)).read()
 df_["PCT_PL"] = df_["VL_MERC_POS_FINAL"].map(Decimal) / df_["VL_PATRIM_LIQ"].map(Decimal)
@@ -406,7 +108,7 @@ df_["PCT_PL"] = df_["VL_MERC_POS_FINAL"].map(Decimal) / df_["VL_PATRIM_LIQ"].map
 
 ### `LaminaCarteiraReader`
 
-`filings_cvm.ingestion.LaminaCarteiraReader`
+`opendata_cvm.ingestion.LaminaCarteiraReader`
 
 Lê o membro `lamina_fi_carteira_AAAAMM` do dump mensal da Lâmina (`lamina_fi_AAAAMM.zip`) e devolve
 a alocação de cada fundo **por tipo de ativo**. Complementa o `CdaReader`: este traz o percentual
@@ -439,7 +141,7 @@ não contém o membro `lamina_fi_carteira_*`).
 from datetime import date
 from decimal import Decimal
 
-from filings_cvm.ingestion.fi import LaminaCarteiraReader
+from opendata_cvm.ingestion.fi import LaminaCarteiraReader
 
 df_ = LaminaCarteiraReader(date_ref=date(2025, 4, 15)).read()
 df_["PCT"] = df_["PR_PL_ATIVO"].map(Decimal)
@@ -447,7 +149,7 @@ df_["PCT"] = df_["PR_PL_ATIVO"].map(Decimal)
 
 ### `LaminaReader`
 
-`filings_cvm.ingestion.LaminaReader`
+`opendata_cvm.ingestion.LaminaReader`
 
 Lê o membro `lamina_fi_AAAAMM` do dump mensal da Lâmina (`lamina_fi_AAAAMM.zip`) — a lâmina
 propriamente dita — e devolve uma linha por classe de fundo, com as suas **78 colunas**. Lê um
@@ -478,7 +180,7 @@ não contém o membro `lamina_fi_AAAAMM.csv`).
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.fi import LaminaReader
+from opendata_cvm.ingestion.fi import LaminaReader
 
 df_ = LaminaReader(date_ref=date(2025, 4, 15)).read()
 print(df_[["DENOM_SOCIAL", "TAXA_ADM", "VL_PATRIM_LIQ"]].head())
@@ -486,7 +188,7 @@ print(df_[["DENOM_SOCIAL", "TAXA_ADM", "VL_PATRIM_LIQ"]].head())
 
 ### `EntregaFiReader` · `EntregaFiDiarioReader`
 
-`filings_cvm.ingestion.fi.EntregaFiReader` · `filings_cvm.ingestion.fi.EntregaFiDiarioReader`
+`opendata_cvm.ingestion.fi.EntregaFiReader` · `opendata_cvm.ingestion.fi.EntregaFiDiarioReader`
 
 Leem `fi_entrega_documento_AAAAMM.zip` (`FI/DOC/ENTREGA`) — o **índice das entregas** de documentos
 dos fundos. **ZIP de 2 membros** (todos os documentos / só `DIÁRIO FUNDOS`), **mensal**, série
@@ -496,7 +198,7 @@ competência viram `date`; o resto é texto exato. Página completa em
 
 ### `EventualFiReader`
 
-`filings_cvm.ingestion.fi.EventualFiReader`
+`opendata_cvm.ingestion.fi.EventualFiReader`
 
 Lê `eventual_fi_AAAA.csv` (`FI/DOC/EVENTUAL`) — o **índice dos documentos eventuais** entregues por
 fundos e classes. **CSV solto** (não ZIP), **particionado por ano**; 11 colunas, 186.453 linhas em
@@ -534,7 +236,7 @@ Levanta `OSError` (falha de download) ou `ContractError` (CSV viola o contrato).
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.fi import EventualFiReader
+from opendata_cvm.ingestion.fi import EventualFiReader
 
 df_ = EventualFiReader(date_ref=date(2025, 6, 15)).read()
 print(df_[["CNPJ_FUNDO_CLASSE", "TP_DOC", "DT_COMPTC", "LINK_ARQ"]].head())
@@ -542,7 +244,7 @@ print(df_[["CNPJ_FUNDO_CLASSE", "TP_DOC", "DT_COMPTC", "LINK_ARQ"]].head())
 
 ### `BalanceteFiReader` · `BalanceteFiPre202311Reader`
 
-`filings_cvm.ingestion.fi.BalanceteFiReader` · `filings_cvm.ingestion.fi.BalanceteFiPre202311Reader`
+`opendata_cvm.ingestion.fi.BalanceteFiReader` · `opendata_cvm.ingestion.fi.BalanceteFiPre202311Reader`
 
 Leem `balancete_fi_AAAAMM.zip` (`FI/DOC/BALANCETE`) — o **balancete mensal** do fundo/classe, uma
 linha por conta. **ZIP de 1 membro**, **particionado por mês** (série `201501`→); 6 colunas /
@@ -553,7 +255,7 @@ levanta `ValueError` nomeando o irmão. `VL_SALDO_BALCTE` fica texto exato. Pág
 
 ### `ComplFiReader` · `ComplFiInfReader` · `ComplFiInfCotstReader` · `ComplFiPrestReader`
 
-`filings_cvm.ingestion.fi.ComplFiReader` · `ComplFiInfReader` · `ComplFiInfCotstReader` · `ComplFiPrestReader`
+`opendata_cvm.ingestion.fi.ComplFiReader` · `ComplFiInfReader` · `ComplFiInfCotstReader` · `ComplFiPrestReader`
 
 Leem os 4 membros de `compl_fi_AAAAMM.zip` (`FI/DOC/COMPL`) — informações complementares dos
 fundos. **Mensal**, série **fechada** `201801`–`201904`; cabeçalhos idênticos nos 16 meses (20/6/7/5
@@ -562,7 +264,7 @@ colunas). Só `DT_COMPTC` é data; o resto é texto exato. `date_ref` fora da ja
 
 ### `PerfilMensalReader` · `PerfilMensalPre175Reader`
 
-`filings_cvm.ingestion.fi.PerfilMensalReader` · `filings_cvm.ingestion.fi.PerfilMensalPre175Reader`
+`opendata_cvm.ingestion.fi.PerfilMensalReader` · `opendata_cvm.ingestion.fi.PerfilMensalPre175Reader`
 
 Leem `perfil_mensal_fi_AAAAMM.csv` (`FI/DOC/PERFIL_MENSAL`) — o **perfil mensal** do fundo/classe:
 composição de cotistas por categoria, VaR e estresse, nocionais de derivativos e os blocos de
@@ -570,9 +272,8 @@ concentração por comitente e por emissor. **CSV solto** (não ZIP), **particio
 colunas / 24.832 linhas / 13,19 MB em 2025-06. Página completa em
 [Perfil Mensal FI](../ingestion/perfil_mensal_fi.md).
 
-É o lado da **leitura** do writer `PerfilMensal` (submission, V4) — mesmo padrão regulatório,
-**artefato diferente** (o dump aberto, não o XML de envio), então declara o seu próprio
-`FileContract`.
+É a leitura do Perfil Mensal — o dump aberto (não o XML de envio, que vive no pacote separado
+`layouts-cvm`), então declara o seu próprio `FileContract`.
 
 > ⚠️⚠️ **Um padrão de nome, dois schemas.** A RCVM 175 trocou o bloco-chave no meio da série:
 > `CNPJ_FUNDO` (**106** colunas, até **`202311`**) virou `TP_FUNDO_CLASSE` + `CNPJ_FUNDO_CLASSE`
@@ -614,7 +315,7 @@ Levanta `ValueError` (mês fora do regime do reader), `OSError` (falha de downlo
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.fi import PerfilMensalPre175Reader, PerfilMensalReader
+from opendata_cvm.ingestion.fi import PerfilMensalPre175Reader, PerfilMensalReader
 
 df_ = PerfilMensalReader(date_ref=date(2025, 6, 15)).read()
 print(df_[["CNPJ_FUNDO_CLASSE", "DT_COMPTC", "PR_VAR_CARTEIRA", "NR_COTST_PF_VAREJO"]].head())
@@ -625,7 +326,7 @@ print(df_pre[["CNPJ_FUNDO", "DT_COMPTC", "PR_VAR_CARTEIRA"]].head())
 
 ### `ExtratoFiReader` · `ExtratoFiPre2020Reader` · `ExtratoFiSnapshotReader`
 
-`filings_cvm.ingestion.fi.ExtratoFiReader` · `…ExtratoFiPre2020Reader` · `…ExtratoFiSnapshotReader`
+`opendata_cvm.ingestion.fi.ExtratoFiReader` · `…ExtratoFiPre2020Reader` · `…ExtratoFiSnapshotReader`
 
 Leem o **Extrato das Informações sobre o Fundo** (`FI/DOC/EXTRATO`) — condições cadastrais, taxas,
 uso de derivativos e os limites `PR_*_MIN`/`PR_*_MAX` por tipo de ativo. Página completa em
@@ -670,7 +371,7 @@ Levanta `ValueError` (ano fora do regime), `OSError` (falha de download) ou `Con
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.fi import ExtratoFiReader, ExtratoFiSnapshotReader
+from opendata_cvm.ingestion.fi import ExtratoFiReader, ExtratoFiSnapshotReader
 
 df_ = ExtratoFiSnapshotReader().read()
 print(df_[["CNPJ_FUNDO_CLASSE", "DT_COMPTC", "TAXA_ADM"]].head())
@@ -680,7 +381,7 @@ df_2025 = ExtratoFiReader(date_ref=date(2025, 6, 15)).read()
 
 ### `CadastroFiReader`
 
-`filings_cvm.ingestion.CadastroFiReader`
+`opendata_cvm.ingestion.CadastroFiReader`
 
 Lê `cad_fi.csv`, o **retrato do estado atual** do cadastro de fundos. É o único leitor **sem
 `date_ref`**: o artefato não é particionado por mês.
@@ -708,7 +409,7 @@ linhas — filtre antes de tratar como fundos vivos.
 Levanta `OSError` (falha de download) ou `ContractError` (CSV viola o contrato).
 
 ```python
-from filings_cvm.ingestion.fi import CadastroFiReader
+from opendata_cvm.ingestion.fi import CadastroFiReader
 
 df_ = CadastroFiReader().read()
 ativos = df_[df_["SIT"] == "EM FUNCIONAMENTO NORMAL"]
@@ -716,7 +417,7 @@ ativos = df_[df_["SIT"] == "EM FUNCIONAMENTO NORMAL"]
 
 ### `RegistroFundoReader` · `RegistroClasseReader` · `RegistroSubclasseReader`
 
-`filings_cvm.ingestion.RegistroFundoReader` · `…RegistroClasseReader` · `…RegistroSubclasseReader`
+`opendata_cvm.ingestion.RegistroFundoReader` · `…RegistroClasseReader` · `…RegistroSubclasseReader`
 
 Lêem os três membros de `registro_fundo_classe.zip` — o cadastro pós-**Resolução CVM 175**, na
 hierarquia `fundo → classe → subclasse`. É onde estão os fundos **vivos** (o `registro_fundo` tinha
@@ -749,7 +450,7 @@ multiplicaria linhas; junte nas chaves substitutas você mesmo. As colunas `Data
 ausente).
 
 ```python
-from filings_cvm.ingestion.fi import RegistroClasseReader, RegistroFundoReader
+from opendata_cvm.ingestion.fi import RegistroClasseReader, RegistroFundoReader
 
 fundos = RegistroFundoReader().read()
 classes = RegistroClasseReader().read()
@@ -758,7 +459,7 @@ fc = classes.merge(fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"
 
 ### `CadastroFiHist*Reader` (19 readers)
 
-`filings_cvm.ingestion.CadastroFiHist{Admin,Auditor,Classe,Condom,Controlador,Custodiante,DenomComerc,DenomSocial,DiretorResp,Exclusivo,ExercSocial,Fic,Gestor,PublicoAlvo,Rentab,Sit,TaxaAdm,TaxaPerfm,TribLprazo}Reader`
+`opendata_cvm.ingestion.CadastroFiHist{Admin,Auditor,Classe,Condom,Controlador,Custodiante,DenomComerc,DenomSocial,DiretorResp,Exclusivo,ExercSocial,Fic,Gestor,PublicoAlvo,Rentab,Sit,TaxaAdm,TaxaPerfm,TribLprazo}Reader`
 
 Os 19 membros de `cad_fi_hist.zip` — o **log de alterações** de cada atributo mutável do cadastro
 CAD/FI legado (situação, denominação, taxas, gestor, …), um reader por membro. Página completa:
@@ -781,7 +482,7 @@ Devolve o log daquele atributo — muitas linhas por fundo (uma por período de 
 `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.fi import CadastroFiHistSitReader
+from opendata_cvm.ingestion.fi import CadastroFiHistSitReader
 
 sit = CadastroFiHistSitReader().read()
 janelas = sit[sit["SIT"] == "EM FUNCIONAMENTO NORMAL"]   # DT_INI_SIT / DT_FIM_SIT
@@ -789,7 +490,7 @@ janelas = sit[sit["SIT"] == "EM FUNCIONAMENTO NORMAL"]   # DT_INI_SIT / DT_FIM_S
 
 ### `InfMensalFidcTab*Reader` (18 readers)
 
-`filings_cvm.ingestion.InfMensalFidcTab{I,II,III,IV,V,VI,VII,VIII,IX,X,X1,X11,X2,X3,X4,X5,X6,X7}Reader`
+`opendata_cvm.ingestion.InfMensalFidcTab{I,II,III,IV,V,VI,VII,VIII,IX,X,X1,X11,X2,X3,X4,X5,X6,X7}Reader`
 
 Os 18 membros de `inf_mensal_fidc_AAAAMM.zip` — as tabelas do **Informe Mensal FIDC** (Tabelas I–X
 mais as sub-tabelas de X), um reader por membro. Inaugura o *portal root* `fidc/`. Página completa:
@@ -816,8 +517,8 @@ exato (monetários/quantidades/percentuais/contagens **nunca `float`**). As sub-
 
 ```python
 from datetime import date
-from filings_cvm import RetryPolicy
-from filings_cvm.ingestion.fidc import InfMensalFidcTabIVReader
+from opendata_cvm import RetryPolicy
+from opendata_cvm.ingestion.fidc import InfMensalFidcTabIVReader
 
 pl = InfMensalFidcTabIVReader(date_ref=date(2025, 6, 1)).read()          # padrão do módulo
 cls_retry_policy = RetryPolicy(int_max_attempts=10, float_max_wait_s=30.0)
@@ -826,7 +527,7 @@ pl = InfMensalFidcTabIVReader(date_ref=date(2025, 6, 1), retry_policy=cls_retry_
 
 ### `InfMensalFii*Reader` (3 readers)
 
-`filings_cvm.ingestion.InfMensalFii{Geral,AtivoPassivo,Complemento}Reader`
+`opendata_cvm.ingestion.InfMensalFii{Geral,AtivoPassivo,Complemento}Reader`
 
 Os 3 membros de `inf_mensal_fii_AAAA.zip` — o **Informe Mensal FII**, um reader por membro.
 Inaugura o *portal root* `fii/`. Página completa: [Informe Mensal FII](../ingestion/inf_mensal_fii.md).
@@ -853,7 +554,7 @@ viram `datetime.date` (vazios → `NaT`); as demais são texto exato. Levanta `O
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fii import InfMensalFiiComplementoReader
+from opendata_cvm.ingestion.fii import InfMensalFiiComplementoReader
 
 df_ = InfMensalFiiComplementoReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 junho = df_[df_["Data_Referencia"] == date(2025, 6, 1)]
@@ -861,7 +562,7 @@ junho = df_[df_["Data_Referencia"] == date(2025, 6, 1)]
 
 ### `DfinFiiReader`
 
-`filings_cvm.ingestion.DfinFiiReader`
+`opendata_cvm.ingestion.DfinFiiReader`
 
 O **índice** das demonstrações financeiras dos FII (`dfin_fii_AAAA.csv`) — uma linha por documento
 entregue. Página completa: [DFIN FII](../ingestion/dfin_fii.md).
@@ -888,7 +589,7 @@ Levanta `OSError` ou `ContractError`.
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fii import DfinFiiReader
+from opendata_cvm.ingestion.fii import DfinFiiReader
 
 df_ = DfinFiiReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 # df_[["CNPJ_Fundo_Classe", "Data_Referencia", "Versao", "Link_Download"]]
@@ -896,7 +597,7 @@ df_ = DfinFiiReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 
 ### `InfTrimestralFii*Reader` (16 readers)
 
-`filings_cvm.ingestion.InfTrimestralFii{Geral,Complemento,Ativo,AtivoGarantiaRentabilidade,Direito,Imovel,ImovelDesempenho,ImovelRendaAcabadoContrato,ImovelRendaAcabadoInquilino,Terreno,AquisicaoImovel,AquisicaoTerreno,AlienacaoImovel,AlienacaoTerreno,RentabilidadeEfetiva,ResultadoContabilFinanceiro}Reader`
+`opendata_cvm.ingestion.InfTrimestralFii{Geral,Complemento,Ativo,AtivoGarantiaRentabilidade,Direito,Imovel,ImovelDesempenho,ImovelRendaAcabadoContrato,ImovelRendaAcabadoInquilino,Terreno,AquisicaoImovel,AquisicaoTerreno,AlienacaoImovel,AlienacaoTerreno,RentabilidadeEfetiva,ResultadoContabilFinanceiro}Reader`
 
 Os 16 membros de `inf_trimestral_fii_AAAA.zip` — o **Informe Trimestral FII**, um reader por membro.
 Página completa: [Informe Trimestral FII](../ingestion/inf_trimestral_fii.md).
@@ -923,7 +624,7 @@ viram `datetime.date` (vazios → `NaT`); as demais são texto exato. Levanta `O
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fii import InfTrimestralFiiImovelReader
+from opendata_cvm.ingestion.fii import InfTrimestralFiiImovelReader
 
 df_ = InfTrimestralFiiImovelReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 primeiro_tri = df_[df_["Data_Referencia"] == date(2025, 3, 31)]
@@ -931,7 +632,7 @@ primeiro_tri = df_[df_["Data_Referencia"] == date(2025, 3, 31)]
 
 ### `InfAnualFii*Reader` (12 readers)
 
-`filings_cvm.ingestion.InfAnualFii{Geral,Complemento,AtivoAdquirido,AtivoTransacao,AtivoValorContabil,DistribuicaoCotistas,DiretorResponsavel,ExperienciaProfissional,PrestadorServico,Processo,ProcessoSemelhante,RepresentanteCotista}Reader`
+`opendata_cvm.ingestion.InfAnualFii{Geral,Complemento,AtivoAdquirido,AtivoTransacao,AtivoValorContabil,DistribuicaoCotistas,DiretorResponsavel,ExperienciaProfissional,PrestadorServico,Processo,ProcessoSemelhante,RepresentanteCotista}Reader`
 
 Os 12 membros de `inf_anual_fii_AAAA.zip` — o **Informe Anual FII**, um reader por membro. **Com ele
 o portal root `fii/` fica completo (4/4).** Página completa:
@@ -960,7 +661,7 @@ ausente).
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fii import InfAnualFiiProcessoReader
+from opendata_cvm.ingestion.fii import InfAnualFiiProcessoReader
 
 df_ = InfAnualFiiProcessoReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 # uma linha por processo: Juizo, Instancia, Data_Instauracao, Valor_Causa, Chance_Perda…
@@ -968,7 +669,7 @@ df_ = InfAnualFiiProcessoReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 
 
 ### `InfTrimestralFipReader` · `InfQuadrimestralFipReader` (2 readers)
 
-`filings_cvm.ingestion.InfTrimestralFipReader` · `filings_cvm.ingestion.InfQuadrimestralFipReader`
+`opendata_cvm.ingestion.InfTrimestralFipReader` · `opendata_cvm.ingestion.InfQuadrimestralFipReader`
 
 Os dois informes periódicos dos **FIP** (`inf_trimestral_fip_AAAA.csv`, `inf_quadrimestral_fip_AAAA.csv`),
 que **inauguram o portal root `fip/`**. O trimestral é o regime **pré-RCVM 175** (2010–2023); o
@@ -995,7 +696,7 @@ Levanta `OSError` ou `ContractError`.
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fip import InfQuadrimestralFipReader
+from opendata_cvm.ingestion.fip import InfQuadrimestralFipReader
 
 df_ = InfQuadrimestralFipReader(date_ref=date(2024, 8, 15)).read()   # o ANO de 2024
 # df_[["CNPJ_FUNDO_CLASSE", "DT_COMPTC", "VL_PATRIM_LIQ", "VL_CAP_INTEGR"]]
@@ -1003,7 +704,7 @@ df_ = InfQuadrimestralFipReader(date_ref=date(2024, 8, 15)).read()   # o ANO de 
 
 ### `InfMensalFiagroReader` · `InfMensalFiagroSubclasseReader` (2 readers)
 
-`filings_cvm.ingestion.InfMensalFiagroReader` · `filings_cvm.ingestion.InfMensalFiagroSubclasseReader`
+`opendata_cvm.ingestion.InfMensalFiagroReader` · `opendata_cvm.ingestion.InfMensalFiagroSubclasseReader`
 
 Os dois membros do Informe Mensal dos **FIAGRO** (`inf_mensal_fiagro_AAAAMM.zip`), que
 **inauguram o portal root `fiagro/`**. `InfMensalFiagroReader` lê o informe proper (133 colunas,
@@ -1030,7 +731,7 @@ ficam texto exato. Levanta `OSError`, `ContractError` ou `ValueError`.
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fiagro import InfMensalFiagroReader
+from opendata_cvm.ingestion.fiagro import InfMensalFiagroReader
 
 df_ = InfMensalFiagroReader(date_ref=date(2025, 6, 1)).read()   # o MÊS 2025-06
 # df_[["CNPJ_Classe", "Data_Referencia", "Patrimonio_Liquido", "Valor_Patrimonial_Cotas"]]
@@ -1038,8 +739,8 @@ df_ = InfMensalFiagroReader(date_ref=date(2025, 6, 1)).read()   # o MÊS 2025-06
 
 ### `BalanceteFieReader` · `BalancoFieReader` · `MedidasMesFieReader` (3 readers)
 
-`filings_cvm.ingestion.BalanceteFieReader` · `filings_cvm.ingestion.BalancoFieReader` ·
-`filings_cvm.ingestion.MedidasMesFieReader`
+`opendata_cvm.ingestion.BalanceteFieReader` · `opendata_cvm.ingestion.BalancoFieReader` ·
+`opendata_cvm.ingestion.MedidasMesFieReader`
 
 Os três datasets dos **FIE** (Fundos de Investimento Especialmente constituídos), que **completam o
 portal root `fie/`**. Página completa: [FIE](../ingestion/fie.md). Não há `FIE/CAD`.
@@ -1067,7 +768,7 @@ exato. Levanta `OSError`, `ContractError` ou (nos balanços) `ValueError` se o m
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.fie import BalanceteFieReader
+from opendata_cvm.ingestion.fie import BalanceteFieReader
 
 df_ = BalanceteFieReader(date_ref=date(2026, 6, 1)).read()   # o MÊS 2026-06
 # df_[["CNPJ_FUNDO_CLASSE", "DT_COMPTC", "CD_CONTA_BALCTE", "VL_SALDO_BALCTE"]]
@@ -1075,8 +776,8 @@ df_ = BalanceteFieReader(date_ref=date(2026, 6, 1)).read()   # o MÊS 2026-06
 
 ### `DfinCraReader` · `DfinCriReader` · `CadastroEmissorCepacReader` (3 readers)
 
-`filings_cvm.ingestion.DfinCraReader` · `filings_cvm.ingestion.DfinCriReader` ·
-`filings_cvm.ingestion.CadastroEmissorCepacReader`
+`opendata_cvm.ingestion.DfinCraReader` · `opendata_cvm.ingestion.DfinCriReader` ·
+`opendata_cvm.ingestion.CadastroEmissorCepacReader`
 
 Os três datasets de **CSV solto** da Securitização + emissores de CEPAC, que **inauguram** os portal
 roots `securit/` e `emissor_cepac/`. Página completa:
@@ -1103,8 +804,8 @@ Só as colunas de data viram `date`; o restante fica texto exato. Levanta `OSErr
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.emissor_cepac import CadastroEmissorCepacReader
-from filings_cvm.ingestion.securit import DfinCraReader
+from opendata_cvm.ingestion.emissor_cepac import CadastroEmissorCepacReader
+from opendata_cvm.ingestion.securit import DfinCraReader
 
 df_ = DfinCraReader(date_ref=date(2025, 6, 1)).read()   # índice de DF dos CRA de 2025
 cad = CadastroEmissorCepacReader().read()               # snapshot dos emissores de CEPAC
@@ -1112,7 +813,7 @@ cad = CadastroEmissorCepacReader().read()               # snapshot dos emissores
 
 ### `InfMensalOts*Reader` (8 readers)
 
-`filings_cvm.ingestion.InfMensalOts{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
+`opendata_cvm.ingestion.InfMensalOts{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
 
 As 8 seções do Informe Mensal das operações de securitização não-CRA/CRI
 (`inf_mensal_ots_AAAA.zip`). Página completa:
@@ -1138,7 +839,7 @@ Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.securit import InfMensalOtsClasseReader
+from opendata_cvm.ingestion.securit import InfMensalOtsClasseReader
 
 df_ = InfMensalOtsClasseReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 2025
 # muitas linhas por certificado — uma por classe/série.
@@ -1146,7 +847,7 @@ df_ = InfMensalOtsClasseReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 20
 
 ### `InfMensalCra*Reader` (8 readers)
 
-`filings_cvm.ingestion.InfMensalCra{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
+`opendata_cvm.ingestion.InfMensalCra{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
 
 As 8 seções do Informe Mensal das operações de **CRA** (*Certificado de Recebíveis do Agronegócio*,
 `inf_mensal_cra_AAAA.zip`). Página completa:
@@ -1176,7 +877,7 @@ Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.securit import InfMensalCraDireitosCreditoriosReader
+from opendata_cvm.ingestion.securit import InfMensalCraDireitosCreditoriosReader
 
 df_ = InfMensalCraDireitosCreditoriosReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 2025
 # 56 colunas — inclui os baldes agro (produção, comercialização, beneficiamento, industrialização).
@@ -1186,7 +887,7 @@ df_ = InfMensalCraDireitosCreditoriosReader(date_ref=date(2025, 6, 1)).read()   
 
 ### `InfMensalCri*Reader` (11 readers)
 
-`filings_cvm.ingestion.InfMensalCri{Geral,AtivoPassivo,Classe,Creditos,Carteira,CarteiraModificacao,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor,Responsavel}Reader`
+`opendata_cvm.ingestion.InfMensalCri{Geral,AtivoPassivo,Classe,Creditos,Carteira,CarteiraModificacao,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor,Responsavel}Reader`
 
 As 11 seções do Informe Mensal das operações de **CRI** (*Certificado de Recebíveis Imobiliários*,
 `inf_mensal_cri_AAAA.zip`). Página completa:
@@ -1218,7 +919,7 @@ Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
 from datetime import date
-from filings_cvm.ingestion.securit import InfMensalCriCreditosReader
+from opendata_cvm.ingestion.securit import InfMensalCriCreditosReader
 
 df_ = InfMensalCriCreditosReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 2025
 # 51 colunas — a carteira de recebíveis imobiliários (incorporação, aluguéis, aquisição, …).
@@ -1228,7 +929,7 @@ df_ = InfMensalCriCreditosReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 
 
 ### `AuditorPfReader` · `AuditorPjReader` (2 readers)
 
-`filings_cvm.ingestion.auditor`
+`opendata_cvm.ingestion.auditor`
 
 O cadastro dos **auditores independentes** (`AUDITOR/CAD`, `cad_auditor.zip`) — **snapshot** de URL
 fixa, sem `date_ref`. Inaugura o *portal root* `auditor/` e a **Wave 3** do #41. Página completa em
@@ -1248,7 +949,7 @@ Uma linha por auditor. `DT_INI_SIT` vira `date`; o restante fica texto exato (`C
 preservam zeros à esquerda). Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.auditor import AuditorPjReader
+from opendata_cvm.ingestion.auditor import AuditorPjReader
 
 df_ = AuditorPjReader().read()
 # df_[["CD_CVM", "CNPJ", "DENOM_SOCIAL", "SIT", "UF"]]
@@ -1258,7 +959,7 @@ df_ = AuditorPjReader().read()
 
 ### `AgenteFiducPfReader` · `AgenteFiducPjReader` (2 readers)
 
-`filings_cvm.ingestion.agente_fiduc`
+`opendata_cvm.ingestion.agente_fiduc`
 
 O cadastro dos **agentes fiduciários** (`AGENTE_FIDUC/CAD`, `cad_agente_fiduc.zip`) — **snapshot** de
 URL fixa, sem `date_ref`. Inaugura o *portal root* `agente_fiduc/` (2ª fatia da Wave 3 do #41).
@@ -1280,7 +981,7 @@ Uma linha por agente. `DT_REG`/`DT_CANCEL`/`DT_INI_SIT` viram `date`; o restante
 (membro ausente).
 
 ```python
-from filings_cvm.ingestion.agente_fiduc import AgenteFiducPjReader
+from opendata_cvm.ingestion.agente_fiduc import AgenteFiducPjReader
 
 df_ = AgenteFiducPjReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF"]]
@@ -1290,7 +991,7 @@ df_ = AgenteFiducPjReader().read()
 
 ### `AgenteAutonPfReader` · `AgenteAutonPjReader` (2 readers)
 
-`filings_cvm.ingestion.agente_auton`
+`opendata_cvm.ingestion.agente_auton`
 
 O cadastro dos **agentes autônomos de investimento** (`AGENTE_AUTON/CAD`, `cad_agente_auton.zip`) —
 **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root* `agente_auton/` (3ª fatia da Wave
@@ -1313,7 +1014,7 @@ Uma linha por agente. `DT_REG`/`DT_CANCEL`/`DT_INI_SIT` viram `date`; o restante
 (membro ausente).
 
 ```python
-from filings_cvm.ingestion.agente_auton import AgenteAutonPjReader
+from opendata_cvm.ingestion.agente_auton import AgenteAutonPjReader
 
 df_ = AgenteAutonPjReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF", "EMAIL"]]
@@ -1323,7 +1024,7 @@ df_ = AgenteAutonPjReader().read()
 
 ### `InvnrRepresPfReader` · `InvnrRepresPjReader` (2 readers)
 
-`filings_cvm.ingestion.invnr`
+`opendata_cvm.ingestion.invnr`
 
 O cadastro dos **representantes de investidores não residentes** (`INVNR/CAD`,
 `cad_invnr_repres.zip`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1347,7 +1048,7 @@ Uma linha por representante. `DT_REG`/`DT_CANCEL`/`DT_INI_SIT` (e `DT_PATRIM_LIQ
 esquerda). Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.invnr import InvnrRepresPjReader
+from opendata_cvm.ingestion.invnr import InvnrRepresPjReader
 
 df_ = InvnrRepresPjReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF", "VL_PATRIM_LIQ"]]
@@ -1357,7 +1058,7 @@ df_ = InvnrRepresPjReader().read()
 
 ### `IntermedReader` · `IntermedRespReader` (2 readers)
 
-`filings_cvm.ingestion.intermed`
+`opendata_cvm.ingestion.intermed`
 
 O cadastro dos **intermediários de mercado** (`INTERMED/CAD`, `cad_intermed.zip`) — **snapshot** de
 URL fixa, sem `date_ref`. Inaugura o *portal root* `intermed/` (5ª fatia da Wave 3 do #41). Página
@@ -1383,7 +1084,7 @@ exato (`CEP`/`TEL`/`FAX`/`CD_CVM`, `numeric` no META, preservam zeros à esquerd
 `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.intermed import IntermedReader
+from opendata_cvm.ingestion.intermed import IntermedReader
 
 df_ = IntermedReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "TP_PARTIC", "SIT", "MUN", "UF"]]
@@ -1393,7 +1094,7 @@ df_ = IntermedReader().read()
 
 ### `AdmCartPfReader` · `AdmCartPjReader` · `AdmCartDiretorReader` · `AdmCartRespReader` · `AdmCartSociosReader` (5 readers)
 
-`filings_cvm.ingestion.adm_cart`
+`opendata_cvm.ingestion.adm_cart`
 
 O cadastro dos **administradores de carteira** (`ADM_CART/CAD`, `cad_adm_cart.zip`) — **snapshot** de
 URL fixa, sem `date_ref`. Inaugura o *portal root* `adm_cart/` e é o **primeiro root de 5 membros**
@@ -1422,7 +1123,7 @@ preservam zeros à esquerda). Um CNPJ malformado da fonte (`00.010.354/1901-72`)
 publicado**. Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.adm_cart import AdmCartPjReader
+from opendata_cvm.ingestion.adm_cart import AdmCartPjReader
 
 df_ = AdmCartPjReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "CATEG_REG", "SIT", "MUN", "UF"]]
@@ -1432,7 +1133,7 @@ df_ = AdmCartPjReader().read()
 
 ### `ConsultorVlmobPfReader` · `ConsultorVlmobPjReader` · `ConsultorVlmobDiretorReader` · `ConsultorVlmobRespReader` · `ConsultorVlmobSociosReader` (5 readers)
 
-`filings_cvm.ingestion.consultor_vlmob`
+`opendata_cvm.ingestion.consultor_vlmob`
 
 O cadastro dos **consultores de valores mobiliários** (`CONSULTOR_VLMOB/CAD`,
 `cad_consultor_vlmob.zip`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1460,7 +1161,7 @@ membros sem data, nada é convertido); o restante fica texto exato (`CEP`/`TEL`,
 preservam zeros à esquerda). Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.consultor_vlmob import ConsultorVlmobPjReader
+from opendata_cvm.ingestion.consultor_vlmob import ConsultorVlmobPjReader
 
 df_ = ConsultorVlmobPjReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF", "EMAIL"]]
@@ -1470,7 +1171,7 @@ df_ = ConsultorVlmobPjReader().read()
 
 ### `CadastroAdmFiiReader` (1 reader)
 
-`filings_cvm.ingestion.adm_fii`
+`opendata_cvm.ingestion.adm_fii`
 
 O cadastro das entidades registradas para **administrar FII** (`ADM_FII/CAD`, `cad_adm_fii.csv`) —
 **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root* `adm_fii/` e **encerra a Wave 3
@@ -1493,7 +1194,7 @@ restante fica texto exato (`CEP`/`DDD`/`TEL`, `numeric` no META, preservam zeros
 Levanta `OSError` ou `ContractError`.
 
 ```python
-from filings_cvm.ingestion.adm_fii import CadastroAdmFiiReader
+from opendata_cvm.ingestion.adm_fii import CadastroAdmFiiReader
 
 df_ = CadastroAdmFiiReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "DENOM_COMERC", "SIT", "MUN", "UF"]]
@@ -1503,7 +1204,7 @@ df_ = CadastroAdmFiiReader().read()
 
 ### `AtoDeclrReader` (1 reader)
 
-`filings_cvm.ingestion.ato_declr`
+`opendata_cvm.ingestion.ato_declr`
 
 A lista dos **atos declaratórios** que suspendem a intermediação irregular (`ATO_DECLR/INTERMED`,
 `ato_declr.csv`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root* `ato_declr/`.
@@ -1511,7 +1212,7 @@ A lista dos **atos declaratórios** que suspendem a intermediação irregular (`
 o resto é texto exato. Página completa em [Atos Declaratórios](../ingestion/ato_declr.md).
 
 ```python
-from filings_cvm.ingestion.ato_declr import AtoDeclrReader
+from opendata_cvm.ingestion.ato_declr import AtoDeclrReader
 
 df_ = AtoDeclrReader().read()
 ```
@@ -1520,7 +1221,7 @@ df_ = AtoDeclrReader().read()
 
 ### `CadastroCiaEstrangReader` (1 reader)
 
-`filings_cvm.ingestion.cia_estrang`
+`opendata_cvm.ingestion.cia_estrang`
 
 O cadastro das **companhias estrangeiras** registradas na CVM (`CIA_ESTRANG/CAD`,
 `cad_cia_estrang.csv`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1544,7 +1245,7 @@ Uma linha por companhia. As **sete** colunas `DT_*` viram `date`; o restante fic
 `OSError` ou `ContractError`. O contract é **pinado** ao header verbatim (49 cols).
 
 ```python
-from filings_cvm.ingestion.cia_estrang import CadastroCiaEstrangReader
+from opendata_cvm.ingestion.cia_estrang import CadastroCiaEstrangReader
 
 df_ = CadastroCiaEstrangReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "PAIS_ORIGEM", "SIT", "CNPJ_AUDITOR", "AUDITOR"]]
@@ -1554,7 +1255,7 @@ df_ = CadastroCiaEstrangReader().read()
 
 ### `CadastroCiaIncentReader` (1 reader)
 
-`filings_cvm.ingestion.cia_incent`
+`opendata_cvm.ingestion.cia_incent`
 
 O cadastro das **companhias incentivadas** registradas na CVM (`CIA_INCENT/CAD`,
 `cad_cia_incent.csv`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1578,7 +1279,7 @@ Uma linha por companhia. As **sete** colunas `DT_*` viram `date` (`DT_INI_CATEG`
 ao header verbatim (47 cols).
 
 ```python
-from filings_cvm.ingestion.cia_incent import CadastroCiaIncentReader
+from opendata_cvm.ingestion.cia_incent import CadastroCiaIncentReader
 
 df_ = CadastroCiaIncentReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF", "CNPJ_AUDITOR", "AUDITOR"]]
@@ -1588,7 +1289,7 @@ df_ = CadastroCiaIncentReader().read()
 
 ### `CoordOfertaReader` · `CoordOfertaRespReader` (2 readers)
 
-`filings_cvm.ingestion.coord_oferta`
+`opendata_cvm.ingestion.coord_oferta`
 
 O cadastro dos **coordenadores de oferta** (`COORD_OFERTA/CAD`, `cad_coord_oferta.zip`) —
 **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root* `coord_oferta/` (3ª fatia da
@@ -1613,7 +1314,7 @@ exato (`CD_CVM`/`CEP`/`TEL`/`FAX`/`DDD_*`, `numeric`/`char` no META, preservam z
 Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.coord_oferta import CoordOfertaReader
+from opendata_cvm.ingestion.coord_oferta import CoordOfertaReader
 
 df_ = CoordOfertaReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "MUN", "UF", "VL_PATRIM_LIQ"]]
@@ -1623,7 +1324,7 @@ df_ = CoordOfertaReader().read()
 
 ### `CrowdfundingReader` · `CrowdfundingAdmRespReader` · `CrowdfundingSociosReader` (3 readers)
 
-`filings_cvm.ingestion.crowdfunding`
+`opendata_cvm.ingestion.crowdfunding`
 
 O cadastro das **plataformas de crowdfunding** (`CROWDFUNDING/CAD`, `cad_crowdfunding.zip`) —
 **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root* `crowdfunding/` (4ª fatia da
@@ -1649,7 +1350,7 @@ nada é convertido); o restante fica texto exato (`CEP`/`TEL`/`DDD`, `numeric` n
 zeros à esquerda). Levanta `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.crowdfunding import CrowdfundingReader
+from opendata_cvm.ingestion.crowdfunding import CrowdfundingReader
 
 df_ = CrowdfundingReader().read()
 # df_[["CNPJ", "DENOM_SOCIAL", "SIT", "WEBSITE", "MUN", "UF"]]
@@ -1659,7 +1360,7 @@ df_ = CrowdfundingReader().read()
 
 ### `OfertaDistribuicaoReader` · `OfertaResolucao160Reader` (2 readers)
 
-`filings_cvm.ingestion.oferta`
+`opendata_cvm.ingestion.oferta`
 
 O registro das **ofertas de distribuição de valores mobiliários** (`OFERTA/DISTRIB`,
 `oferta_distribuicao.zip`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1686,7 +1387,7 @@ preservam o decimal exato para um cast a `Decimal` a jusante. Levanta `OSError`,
 `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.oferta import OfertaDistribuicaoReader
+from opendata_cvm.ingestion.oferta import OfertaDistribuicaoReader
 
 df_ = OfertaDistribuicaoReader().read()
 # df_[["Numero_Registro_Oferta", "Tipo_Oferta", "Nome_Emissor", "Valor_Total"]]
@@ -1696,7 +1397,7 @@ df_ = OfertaDistribuicaoReader().read()
 
 ### `ProcessoSancionadorReader` · `ProcessoSancionadorAcusadoReader` (2 readers)
 
-`filings_cvm.ingestion.processo`
+`opendata_cvm.ingestion.processo`
 
 Os **processos administrativos sancionadores** da CVM e seus acusados (`PROCESSO/SANCIONADOR`,
 `processo_sancionador.zip`) — **snapshot** de URL fixa, sem `date_ref`. Inaugura o *portal root*
@@ -1720,7 +1421,7 @@ nunca número). Nenhuma coluna de CNPJ é validada — o dataset não publica do
 `OSError`, `ContractError` ou `ValueError` (membro ausente).
 
 ```python
-from filings_cvm.ingestion.processo import ProcessoSancionadorReader
+from opendata_cvm.ingestion.processo import ProcessoSancionadorReader
 
 df_ = ProcessoSancionadorReader().read()
 # df_[["NUP", "Data_Abertura", "Fase_Atual", "Local_Atual"]]
@@ -1730,7 +1431,7 @@ df_ = ProcessoSancionadorReader().read()
 
 ### `CadastroCiaAbertaReader` (1 reader)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 O cadastro das **companhias abertas** registradas na CVM (`CIA_ABERTA/CAD`, `cad_cia_aberta.csv`) —
 **snapshot** de URL fixa, sem `date_ref`. **Inaugura o *portal root* `cia_aberta/`** — a última e
@@ -1757,7 +1458,7 @@ Uma linha por companhia. As **sete** colunas `DT_*` viram `date`; o restante fic
 `OSError` ou `ContractError`. O contract é **pinado** ao header verbatim (47 cols).
 
 ```python
-from filings_cvm.ingestion.cia_aberta import CadastroCiaAbertaReader
+from opendata_cvm.ingestion.cia_aberta import CadastroCiaAbertaReader
 
 df_ = CadastroCiaAbertaReader().read()
 # df_[["CNPJ_CIA", "DENOM_SOCIAL", "TP_MERC", "SIT", "CNPJ_AUDITOR", "AUDITOR"]]
@@ -1767,7 +1468,7 @@ df_ = CadastroCiaAbertaReader().read()
 
 ### `IpeCiaAbertaReader` (1 reader)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 O **índice das Informações Periódicas e Eventuais** das companhias abertas
 (`CIA_ABERTA/DOC/IPE`, `ipe_cia_aberta_AAAA.zip`) — **ZIP de 1 membro, particionado por ano**.
@@ -1799,7 +1500,7 @@ cols).
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.cia_aberta import IpeCiaAbertaReader
+from opendata_cvm.ingestion.cia_aberta import IpeCiaAbertaReader
 
 df_ = IpeCiaAbertaReader(date_ref=date(2025, 6, 15)).read()
 # df_[["CNPJ_Companhia", "Categoria", "Data_Entrega", "Versao", "Link_Download"]]
@@ -1809,7 +1510,7 @@ df_ = IpeCiaAbertaReader(date_ref=date(2025, 6, 15)).read()
 
 ### `VlmoCiaAberta*Reader` (2 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 Os **valores mobiliários negociados e detidos** (`CIA_ABERTA/DOC/VLMO`,
 `vlmo_cia_aberta_AAAA.zip`) — **ZIP de 2 membros, particionado por ano**. Página completa em
@@ -1844,7 +1545,7 @@ resto é texto exato. Contracts **pinados** aos headers verbatim (12 e 17 cols).
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.cia_aberta import VlmoCiaAbertaConReader
+from opendata_cvm.ingestion.cia_aberta import VlmoCiaAbertaConReader
 
 df_ = VlmoCiaAbertaConReader(date_ref=date(2025, 6, 15)).read()
 # df_[["CNPJ_Companhia", "Tipo_Movimentacao", "Quantidade", "Preco_Unitario", "Volume"]]
@@ -1854,7 +1555,7 @@ df_ = VlmoCiaAbertaConReader(date_ref=date(2025, 6, 15)).read()
 
 ### `FcaCiaAberta*Reader` (10 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 O **Formulário Cadastral** (`CIA_ABERTA/DOC/FCA`, `fca_cia_aberta_AAAA.zip`) — **ZIP de 10
 membros**, particionado por ano: o índice + 9 tabelas de detalhe. Página completa em
@@ -1899,7 +1600,7 @@ Cada reader coage **as suas próprias** colunas de data (de 1 a **9**, em `geral
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.cia_aberta import FcaCiaAbertaGeralReader
+from opendata_cvm.ingestion.cia_aberta import FcaCiaAbertaGeralReader
 
 df_ = FcaCiaAbertaGeralReader(date_ref=date(2025, 6, 15)).read()
 # df_[["CNPJ_Companhia", "Setor_Atividade", "Data_Constituicao", "Situacao_Emissor"]]
@@ -1909,7 +1610,7 @@ df_ = FcaCiaAbertaGeralReader(date_ref=date(2025, 6, 15)).read()
 
 ### `CgvnCiaAberta*Reader` (2 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 O **Informe sobre o Código Brasileiro de Governança Corporativa** (`CIA_ABERTA/DOC/CGVN`,
 `cgvn_cia_aberta_AAAA.zip`) — **ZIP de 2 membros**, particionado por ano: índice + conteúdo (molde
@@ -1941,7 +1642,7 @@ exato. Contracts **pinados** aos headers verbatim (12 e 11 cols).
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.cia_aberta import CgvnCiaAbertaPraticasReader
+from opendata_cvm.ingestion.cia_aberta import CgvnCiaAbertaPraticasReader
 
 df_ = CgvnCiaAbertaPraticasReader(date_ref=date(2025, 6, 15)).read()
 # df_[["CNPJ_Companhia", "ID_Item", "Capitulo", "Pratica_Adotada"]]
@@ -1951,7 +1652,7 @@ df_ = CgvnCiaAbertaPraticasReader(date_ref=date(2025, 6, 15)).read()
 
 ### `RecompraAcoes*Reader` (3 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 Os **programas de recompra de ações** (`CIA_ABERTA/EVENTOS/RECOMPRA_ACOES`,
 `cia_aberta_recompra_acoes.zip`) — o programa, suas corretoras e suas quantidades, todos ligados por
@@ -1980,7 +1681,7 @@ Os **programas de recompra de ações** (`CIA_ABERTA/EVENTOS/RECOMPRA_ACOES`,
 
 ### `ItrCiaAberta*Reader` (19 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 As **Informações Trimestrais** (`CIA_ABERTA/DOC/ITR`, `itr_cia_aberta_AAAA.zip`) — **19 membros,
 3.640.994 linhas**, o maior artefato que esta biblioteca lê (3× o DFP). Mesma forma do DFP: índice,
@@ -2015,7 +1716,7 @@ oito demonstrações em `_con`/`_ind`, composição do capital e parecer. Págin
 
 ### `DfpCiaAberta*Reader` (19 readers)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 As **Demonstrações Financeiras Padronizadas** (`CIA_ABERTA/DOC/DFP`, `dfp_cia_aberta_AAAA.zip`) —
 **19 membros, ~1,17 milhão de linhas**: o índice, oito demonstrações em versão `_con`
@@ -2054,7 +1755,7 @@ As **Demonstrações Financeiras Padronizadas** (`CIA_ABERTA/DOC/DFP`, `dfp_cia_
 
 ### `FreCiaAberta*Reader` (36 readers — dataset completo)
 
-`filings_cvm.ingestion.cia_aberta`
+`opendata_cvm.ingestion.cia_aberta`
 
 O **Formulário de Referência** (`CIA_ABERTA/DOC/FRE`, `fre_cia_aberta_AAAA.zip`) — **o maior dataset
 do portal: 36 membros, ~131 mil linhas**, entregue em **4 fatias temáticas**, todas implementadas:
@@ -2148,7 +1849,7 @@ Duas colunas chegam **inteiramente vazias** em 2025 (`auditor.Data_Fim_Contratac
 ```python
 from datetime import date
 
-from filings_cvm.ingestion.cia_aberta import FreCiaAbertaCapitalSocialReader, FreCiaAbertaPosicaoAcionariaReader
+from opendata_cvm.ingestion.cia_aberta import FreCiaAbertaCapitalSocialReader, FreCiaAbertaPosicaoAcionariaReader
 
 df_ = FreCiaAbertaCapitalSocialReader(date_ref=date(2025, 6, 15)).read()
 # df_[["CNPJ_Companhia", "Tipo_Capital", "Valor_Capital", "Quantidade_Total_Acoes"]]
@@ -2194,7 +1895,7 @@ Uma linha por campo declarado, colunas `section`, `field`, `description`, `domai
 **um único frame longo**, com o membro em `section`. Levanta `OSError` (download).
 
 ```python
-from filings_cvm.ingestion.securit import MetaInfMensalCraReader
+from opendata_cvm.ingestion.securit import MetaInfMensalCraReader
 
 df_meta = MetaInfMensalCraReader().read()
 # 8 seções; os nomes de campo vêm VERBATIM — inclusive truncados em 50 caracteres.
@@ -2207,90 +1908,9 @@ df_meta = MetaInfMensalCraReader().read()
 
 ---
 
-## Modelos de schema (Pydantic)
-
-Todos são modelos [Pydantic v2](https://docs.pydantic.dev/) — a validação acontece na
-construção. Cada grupo espelha um padrão CVM: `PadrãoXMLPerfil` (V4) e
-`PadrãoXMLInfoDiarioNet` (V4).
-
-### Perfil Mensal — documento e cabeçalho
-
-| Modelo | Tag XML | Papel |
-|--------|---------|-------|
-| `PerfilMensalDocument` | `DOC_ARQ` | Documento completo: `header` + `rows`. |
-| `DocumentHeader` | `CAB_INFORM` | Cabeçalho. `dt_compt` no formato `MM/AAAA`; `dt_gerac_arq` no formato `DD/MM/AAAA`. |
-| `PerfilMensalRow` | `ROW_PERFIL` | Uma entrada de perfil mensal por classe de fundo. |
-
-**Campos obrigatórios de `PerfilMensalRow`:** `cnpj_fdo` (validado por dígito verificador,
-armazenado sem máscara), `nr_client`, `total_recurs_exter`, `total_recurs_br`,
-`tot_ativos_p_relac`, `tot_ativos_cred_priv`. Os demais são opcionais.
-
-### Perfil Mensal — blocos e listas
-
-| Modelo | Tag XML | Papel |
-|--------|---------|-------|
-| `ClientCount` | `NR_CLIENT` | Contagem de clientes por tipo de investidor (16 campos, obrigatórios, ≥ 0). |
-| `PatrimonyDistribution` | `DISTR_PATRIM` | Percentual de patrimônio por tipo de cliente (bloco opcional). |
-| `VarPercValCota` | `VARIACAO_PERC_VAL_COTA` | Cenário de estresse com fatores primitivos de risco. |
-| `PrimitiveRiskFactor` | `FATOR_PRIMIT_RISCO` | Um fator primitivo de risco (IBOVESPA, JUROS-PRE, CUPOM CAMBIAL, DOLAR, OUTROS). |
-| `VarOutros` | `VARIACAO_..._N_OUTROS` | Sensibilidade a um fator de risco não padronizado. |
-| `NominalRiskBlock` | `VALOR_NOC_TOT_CONTRAT_DERIV_MANT_FDO` | Exposição nocional em derivativos de balcão. |
-| `NominalRiskFactor` | `FATOR_RISCO_NOC` | Um fator de risco nocional (pernas long e short). |
-| `OtcOperation` | `OPER_CURS_MERC_BALCAO` | Contraparte de balcão sem contraparte central (até 3). |
-| `PrivateCreditIssuer` | `EMISSORES_TIT_CRED_PRIV` | Emissor de título de crédito privado (até 3). |
-| `PerformanceFeeDetails` | `RESP_VED_REGUL_COBR_TAXA_PERFORM` | Data e valor da cota na última cobrança de taxa de performance. |
-
-### Perfil Mensal original — documento e blocos
-
-| Modelo | Tag XML | Papel |
-|--------|---------|-------|
-| `PerfilMensalOriginalDocument` | `DOC_ARQ` | Documento completo: `header` + `rows` (um fundo por linha, sem repetição). |
-| `PerfilMensalOriginalHeader` | `CAB_INFORM` | `COD_DOC=40`, `dt_compt` (`MM/AAAA`), `dt_gerac_arq` (`DD/MM/AAAA`); sem `VERSAO`. |
-| `PerfilMensalOriginalRow` | `ROW_PERFIL` | Perfil mensal de um fundo. Obrigatórios: `cnpj_fdo`, `nr_client`, `distr_patrim`, `perc_pl_maior_cotst`. |
-| `PerfilMensalOriginalClientCount` | `NR_CLIENT` | Contagem de clientes por tipo (14 campos, obrigatórios, ≥ 0). |
-| `PerfilMensalOriginalPatrimonyDistribution` | `DISTR_PATRIM` | Percentual do PL por tipo (14 campos, obrigatórios, 0 a 100). |
-| `PerfilMensalOriginalTradingDays` | `NR_DIAS_NEGOC` | Bloco opcional: prazo de liquidação de 50% / 100% dos ativos (em par) e `APRES_LIQDZ`. |
-
-### Informe Diário — documento e blocos
-
-| Modelo | Tag XML | Papel |
-|--------|---------|-------|
-| `InformeDiarioDocument` | `DOC_ARQ` | Documento completo: `header` + `informs` (até 100 fundos). |
-| `InformeDiarioHeader` | `CAB_INFORM` | Cabeçalho. `dt_compt` e `dt_gerac_arq` no formato `DD/MM/AAAA`; `COD_DOC=1`. |
-| `InformeDiarioInform` | `INFORM` | O informe diário de um fundo. |
-| `SignificantShareholder` | `COTST_SIGNIF` | Um cotista com participação ≥ 20% do PL (bloco opcional). |
-
-**Campos de `InformeDiarioInform`:** identifique o fundo por **exatamente um** de `cnpj_fdo`
-(classe, validado por dígito verificador) **ou** `cod_subclasse` (subclasse) — informar ambos ou
-nenhum levanta `ValidationError`. Obrigatórios: `data_prox_pl` (`DD/MM/AAAA`), `vl_total`,
-`vl_quota` (até 12 casas), `patrim_liq`, `captc_dia`, `resg_dia`, `vl_total_sai`, `vl_total_atv`
-(monetários, 2 casas) e `nr_cotst` (inteiro ≥ 0). `lista_cotst_signif` é opcional; `pr_cotst`
-tem até 4 casas.
-
----
-
-## Validação e precisão
-
-- **Datas** são validadas por regex (`MM/AAAA` ou `DD/MM/AAAA`).
-- **CNPJ/CPF** passam pelos validadores de dígito verificador próprios da biblioteca
-  (`_internal.utils.br_identifiers`, cientes do CNPJ alfanumérico de 2026) e são armazenados
-  na forma nua, sem máscara — como a CVM espera no XML.
-- **Decimais** têm a escala fixada por campo conforme o padrão CVM; precisão excedente é
-  **truncada em direção a zero** (`ROUND_DOWN`), nunca arredondada. Passe valores como `str`
-  ou `Decimal`, nunca `float`.
-- Na serialização, decimais saem com **vírgula** como separador (`10,99`).
-
----
-
 ## Estendendo
 
-Novos padrões da CVM entram como novos módulos:
-
-- O schema compartilhado (neutro em relação à direção) vai em
-  `src/filings_cvm/_internal/config/schemas/<padrao>.py`.
-- O escritor de envio vai em `src/filings_cvm/submission/<padrao>.py` (uma classe pública por
-  arquivo, nomeada como o arquivo).
-- Reexporte os símbolos públicos em `filings_cvm/submission/__init__.py` e, quando fizer sentido,
-  no `filings_cvm/__init__.py`.
-
-O catálogo completo de padrões (implementados e pendentes) está no `CLAUDE.md` do repositório.
+Novos conjuntos do portal entram como novos leitores sob `src/opendata_cvm/ingestion/<raiz>/`,
+com o `FileContract` ancorado no arquivo real baixado. O catálogo completo (implementados e
+pendentes) está no `AGENTS.md` do repositório. A geração de XML de envio vive no pacote separado
+`layouts-cvm`.

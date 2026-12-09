@@ -1,5 +1,5 @@
 [tool.poetry]
-name = "filings-cvm"
+name = "opendata-cvm"
 # The version source depends on how this project was scaffolded. OFFLINE (no remote): this static
 # version, hand-bumped via `make bump_version`. ONLINE (GitHub remote): the scaffold rewrote this
 # to a "0.0.0" stub + poetry-dynamic-versioning, so the published version comes from the git tag
@@ -9,11 +9,11 @@ description = "Biblioteca Python para os padrões de arquivo XML regulatórios d
 authors = ["guilhermegor"]
 readme = "README.md"
 license = "MIT"
-homepage = "https://guilhermegor.github.io/filings-cvm/"
-documentation = "https://guilhermegor.github.io/filings-cvm/"
-repository = "https://github.com/guilhermegor/filings-cvm"
-keywords = ["filings-cvm", "python", "library"]
-packages = [{ include = "filings_cvm", from = "src" }]
+homepage = "https://guilhermegor.github.io/opendata-cvm/"
+documentation = "https://guilhermegor.github.io/opendata-cvm/"
+repository = "https://github.com/guilhermegor/opendata-cvm"
+keywords = ["opendata-cvm", "python", "library"]
+packages = [{ include = "opendata_cvm", from = "src" }]
 # Keep internal dev docs out of the distributed wheel/sdist.
 exclude = ["src/**/CLAUDE.md"]
 package-mode = true
@@ -27,17 +27,16 @@ classifiers = [
 ]
 
 [tool.poetry.urls]
-"Bug Reports" = "https://github.com/guilhermegor/filings-cvm/issues"
-"Source" = "https://github.com/guilhermegor/filings-cvm"
-"Documentation" = "https://guilhermegor.github.io/filings-cvm/"
+"Bug Reports" = "https://github.com/guilhermegor/opendata-cvm/issues"
+"Source" = "https://github.com/guilhermegor/opendata-cvm"
+"Documentation" = "https://guilhermegor.github.io/opendata-cvm/"
 
 [tool.poetry.dependencies]
-python = ">=3.10,<4.0"
+python = ">=3.11,<4.0"
 # Required by the private _internal helpers (dtypes / tabular_reader / config.contracts).
 pandas = ">=2.1.0"
 openpyxl = ">=3.1.0"
-# Schema validation for the CVM XML standards (submission/ingestion sections).
-pydantic = ">=2.6,<3"
+purepii-br = "^2.1.0"
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = ">=4.1.0"
@@ -68,7 +67,6 @@ shfmt-py = ">=3.7.0"
 shellcheck-py = ">=0.10.0"
 pathspec = "^1.1.1"
 pyyaml = ">=6.0"
-tomli = {version = ">=2.0.1", markers = "python_version < \"3.11\""}
 
 [tool.poetry.group.docs.dependencies]
 mkdocs = ">=1.6.0"

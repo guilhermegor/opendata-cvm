@@ -1,176 +1,180 @@
-# Contribution Guidelines
+# Guia de Contribuição
 
-Thank you for considering contributing to our project! Please take a moment to review these guidelines to ensure a smooth collaboration.
+Obrigado por considerar contribuir com o nosso projeto! Reserve um momento para ler estas diretrizes e garantir uma colaboração tranquila.
 
-## Development Conventions
+## Convenções de Desenvolvimento
 
-### Variable Naming Standards
+### Padrões de Nomes de Variáveis
 
-We use the following standardized variable naming conventions:
+Usamos as seguintes convenções padronizadas de nomes de variáveis:
 
-| Variable        | Description |
-|-----------------|-------------|
-| `int_cddr`      | Integer calendar days redemption period (funding to delivery) |
-| `int_wddr`      | Integer working days redemption period (funding to delivery) |
-| `int_cddt`      | Integer calendar days total investment period (funding to maturity) |
-| `int_wddt`      | Integer working days total investment period (funding to maturity) |
-| `int_cddm`      | Integer calendar days per month (convention: 30) |
-| `int_wddm`      | Integer working days per month (convention: 22) |
-| `int_cddy`      | Integer calendar days per year (convention: 365) |
-| `int_wddy`      | Integer working days per year (convention: 252) |
-| `int_cd_bef`    | Integer calendar days before (convention: 1) |
-| `int_wd_bef`    | Integer working days before (convention: 1) |
-| `int_cd_aft`    | Integer calendar days after (convention: 1) |
-| `int_wd_aft`    | Integer working days after (convention: 1) |
-| `int_cd_cap`    | Integer calendar days capitalization |
-| `int_wd_cap`    | Integer working days capitalization |
-| `int_nper_cd`   | Integer number of periods (calendar days) |
-| `int_nper_wd`   | Integer number of periods (working days) |
-| `float_pv`      | Present value of instrument notional (negative for purchasing, positive for selling) |
-| `float_fv`      | Future value of instrument notional (negative for purchasing, positive for selling) |
-| `float_notional`| Priced value from contract in absolute terms |
-| `float_position_value`| Accounting current market value, for taxing purposes |
-| `float_acquisition_basis`| Accounting cost basis, for taxing purposes |
-| `float_size`    | Size of instrument contract |
-| `float_xcg`     | Exchange value for instrument pricing |
-| `float_qty`     | Quantity of instruments (positive for purchasing, negative for selling) |
-| `date_ref`        | Reference date |
-| `date_xpt`        | Maturity date |
-| `date_rdm`        | Redemption date |
-| `date_start`        | Start date |
-| `date_end`        | End date |
-| `date_current` | Current date, for iteration puroposes|
-| `int_n_smp`     | Number of samples |
-| `int_max_retries` | Maximum number of retries |
+| Variável        | Descrição |
+|-----------------|-----------|
+| `int_cddr`      | Inteiro: dias corridos do prazo de resgate (do aporte à entrega) |
+| `int_wddr`      | Inteiro: dias úteis do prazo de resgate (do aporte à entrega) |
+| `int_cddt`      | Inteiro: dias corridos do prazo total do investimento (do aporte ao vencimento) |
+| `int_wddt`      | Inteiro: dias úteis do prazo total do investimento (do aporte ao vencimento) |
+| `int_cddm`      | Inteiro: dias corridos por mês (convenção: 30) |
+| `int_wddm`      | Inteiro: dias úteis por mês (convenção: 22) |
+| `int_cddy`      | Inteiro: dias corridos por ano (convenção: 365) |
+| `int_wddy`      | Inteiro: dias úteis por ano (convenção: 252) |
+| `int_cd_bef`    | Inteiro: dias corridos antes (convenção: 1) |
+| `int_wd_bef`    | Inteiro: dias úteis antes (convenção: 1) |
+| `int_cd_aft`    | Inteiro: dias corridos depois (convenção: 1) |
+| `int_wd_aft`    | Inteiro: dias úteis depois (convenção: 1) |
+| `int_cd_cap`    | Inteiro: dias corridos de capitalização |
+| `int_wd_cap`    | Inteiro: dias úteis de capitalização |
+| `int_nper_cd`   | Inteiro: número de períodos (dias corridos) |
+| `int_nper_wd`   | Inteiro: número de períodos (dias úteis) |
+| `float_pv`      | Valor presente do principal do instrumento (negativo na compra, positivo na venda) |
+| `float_fv`      | Valor futuro do principal do instrumento (negativo na compra, positivo na venda) |
+| `float_notional`| Valor precificado do contrato em termos absolutos |
+| `float_position_value`| Valor contábil atual de mercado, para fins tributários |
+| `float_acquisition_basis`| Custo contábil de aquisição, para fins tributários |
+| `float_size`    | Tamanho do contrato do instrumento |
+| `float_xcg`     | Valor de câmbio para a precificação do instrumento |
+| `float_qty`     | Quantidade de instrumentos (positiva na compra, negativa na venda) |
+| `date_ref`        | Data de referência |
+| `date_xpt`        | Data de vencimento |
+| `date_rdm`        | Data de resgate |
+| `date_start`        | Data de início |
+| `date_end`        | Data de fim |
+| `date_current` | Data atual, para fins de iteração |
+| `int_n_smp`     | Número de amostras |
+| `int_max_retries` | Número máximo de tentativas |
 
-## Branching Strategy
+## Estratégia de Branches
 
-**`main` is protected — direct commits and pushes are blocked** (`no-commit-to-branch` locally,
-server-side branch protection on GitHub). All changes land via a branch → Pull Request → merge
-(online), or `make new_branch` → `make git_merge_to_main` (offline).
+**A `main` é protegida: commits e pushes diretos são bloqueados** (`no-commit-to-branch` localmente,
+proteção de branch no servidor do GitHub). Toda mudança entra por branch, Pull Request e merge.
 
-### Branch Naming Convention
+### Convenção de Nomes de Branch
 
-All branches must follow the pattern: `<purpose>/<branch-task>`
+Toda branch segue o padrão `<propósito>/<número-da-issue>-<tarefa>`
+(por exemplo `feat/42-user-authentication`). O workflow `branch-has-issue` rejeita uma
+branch sem o número da issue, exceto `release/`, `dependabot/` e `renovate/`.
 
-**Available purposes:**
+**Propósitos disponíveis:**
 
-| Purpose         | Format                      | When to Use |
+| Propósito       | Formato                     | Quando usar |
 |-----------------|-----------------------------|-------------|
-| Feature         | `feature/<name>` or `feat/<name>` | New functionality |
-| Bugfix          | `bugfix/<description>` or `fix/<description>` | Bug resolution |
-| Hotfix          | `hotfix/<description>` | Critical production fixes |
-| Release         | `release/<version>` | Version preparation |
-| Documentation   | `docs/<description>` | Documentation updates |
-| Refactor        | `refactor/<description>` | Code improvements |
-| Chore           | `chore/<description>` | Project maintenance tasks |
+| Feature         | `feature/<N>-<nome>` ou `feat/<N>-<nome>` | Funcionalidade nova |
+| Bugfix          | `bugfix/<N>-<descrição>` ou `fix/<N>-<descrição>` | Correção de defeito |
+| Hotfix          | `hotfix/<N>-<descrição>` | Correções críticas em produção |
+| Release         | `release/<versão>` | Preparação de versão |
+| Documentation   | `docs/<N>-<descrição>` | Atualização de documentação |
+| Refactor        | `refactor/<N>-<descrição>` | Melhorias de código |
+| Chore           | `chore/<N>-<descrição>` | Manutenção do projeto |
 
-**Examples:**
-- `feat/user-authentication`
-- `fix/login-validation-issue`
-- `docs/update-api-reference`
+**Exemplos:**
+- `feat/42-user-authentication`
+- `fix/57-login-validation-issue`
+- `docs/63-update-api-reference`
 
-## Commit Message Standards
+## Padrões de Mensagem de Commit
 
-All commits must follow the [Conventional Commits](https://www.conventionalcommits.org/) specification: `<type>/<scope>`
+Todo commit segue a especificação [Conventional Commits](https://www.conventionalcommits.org/): `<tipo>(<escopo>): <descrição>`.
+As mensagens de commit são escritas em inglês, porque fazem parte do registro técnico.
 
-**Available types:**
+**Tipos disponíveis:**
 
-| Type       | Purpose |
-|------------|---------|
-| `build`    | Build system or dependency changes |
-| `ci`       | CI configuration changes |
-| `docs`     | Documentation updates |
-| `feat`     | New features |
-| `fix`      | Bug fixes |
-| `perf`     | Performance improvements |
-| `refactor` | Code restructuring |
-| `style`    | Formatting changes |
-| `test`     | Test additions/modifications |
-| `chore`    | Maintenance tasks |
-| `revert`   | Reverting changes |
-| `bump`     | Version updates |
+| Tipo       | Finalidade |
+|------------|------------|
+| `build`    | Mudanças no build ou nas dependências |
+| `ci`       | Mudanças na configuração de CI |
+| `docs`     | Atualizações de documentação |
+| `feat`     | Funcionalidades novas |
+| `fix`      | Correções de defeitos |
+| `perf`     | Melhorias de desempenho |
+| `refactor` | Reestruturação de código |
+| `style`    | Mudanças de formatação |
+| `test`     | Inclusão ou alteração de testes |
+| `chore`    | Tarefas de manutenção |
+| `revert`   | Reversão de mudanças |
+| `bump`     | Atualização de versão |
 
-**Examples:**
+**Exemplos:**
 - `feat(auth): implement OAuth2 integration`
 - `fix(calculations): correct rounding errors in tax computation`
 - `docs(readme): add installation instructions`
 
-## Development Setup
+## Configuração do Ambiente de Desenvolvimento
 
-1. **Dependency Management**:
-   - Use Poetry (version specified in `requirements.txt`)
-   - Avoid adding redundant libraries - check `pyproject.toml` first
-   - Run `poetry install` to set up the development environment
+1. **Gerenciamento de dependências**:
+   - Use o Poetry (versão definida em `requirements.txt`)
+   - Evite adicionar bibliotecas redundantes: confira o `pyproject.toml` antes
+   - Rode `poetry install` para preparar o ambiente de desenvolvimento
 
-2. **Pre-commit Hooks**:
-   - Install with `make precommit_update`
-   - This enables automatic:
-     - Code linting
-     - Formatting
-     - Security vulnerability scanning
-     - Large file detection
-     - Secret key detection
+2. **Hooks de pre-commit**:
+   - Instale com `make precommit`
+   - Isso habilita, automaticamente:
+     - Lint de código
+     - Formatação
+     - Varredura de vulnerabilidades de segurança
+     - Detecção de arquivos grandes
+     - Detecção de chaves secretas
 
-3. **Testing Framework**:
-   - Maintain the standard file structure:
-     - Implementation: `src/<feat_name>.py`
-     - Tests: `tests/test_<feat_name>.py`
-   - Run comprehensive validation with: `make test_feat MODULE=<feat_name>`
-        - This command executes:
-            - **Ruff**: Linting, formatting, and flagging deprecated Python features
-            - **Codespell**: Spelling verification in comments and docstrings
-            - **Automated tests**: All test cases matching the project's testing standards
-   - Ensure 100% test coverage for critical components
-   - Run tests locally before pushing changes
+3. **Framework de testes**:
+   - Mantenha a estrutura padrão de arquivos:
+     - Implementação: `src/<nome_da_feature>.py`
+     - Testes: `tests/test_<nome_da_feature>.py`
+   - Rode a validação completa com: `make test_feat MODULE=<nome_da_feature>`
+        - Esse comando executa:
+            - **Ruff**: lint, formatação e sinalização de recursos obsoletos do Python
+            - **Codespell**: verificação ortográfica em comentários e docstrings
+            - **Testes automatizados**: todos os casos de teste que seguem os padrões do projeto
+   - Garanta 100% de cobertura de testes nos componentes críticos
+   - Rode os testes localmente antes de enviar as mudanças
 
-4. **Test-Driven Development**:
-   - Write tests before implementation when possible
-   - Include normal operations, edge cases, error conditions, type validation, and checks for examples in docstrings
-   - Maintain test fixtures for complex scenarios
-   - Recommended to use UNIT_TEST_TEMPLATE.md for AI generation of unit tests, in order to implement test-driven development best practices and follow project standards
+4. **Desenvolvimento guiado por testes**:
+   - Escreva os testes antes da implementação sempre que possível
+   - Inclua operações normais, casos de borda, condições de erro, validação de tipos e verificação dos exemplos das docstrings
+   - Mantenha fixtures para os cenários complexos
+   - Recomenda-se usar o UNIT_TEST_TEMPLATE.md para gerar testes unitários com IA, de modo a aplicar as boas práticas de desenvolvimento guiado por testes e seguir os padrões do projeto
 
-### Code- and Test-Quality Guards
+### Guardas de Qualidade de Código e de Testes
 
-Each guard runs as a pre-commit hook and as a CI step (`.github/workflows/tests.yaml`):
+Cada guarda roda como hook de pre-commit e como passo de CI (`.github/workflows/tests.yaml`):
 
-| Guard | Rule | Escape hatch |
+| Guarda | Regra | Saída permitida |
 |---|---|---|
-| `check_function_length.py` | a function is at most 60 lines, docstring excluded | split it |
-| `check_complexity.sh` | cyclomatic complexity: tests 1, src 2, bin 8 (+ nesting depth) | `# complexity-ok: <reason>` on the `def` |
-| `check_dead_code.py` | no code vulture proves unreferenced (>=80% confidence) | delete it |
-| `check_all_exports.py` | a package `__all__` names every public member of its submodules | export it |
-| `check_one_assert.py` | one assertion site per unit test; zero fails anywhere | `# one-assert-ok: <reason>` |
-| `check_fixture_scope.py` | a non-function fixture scope needs a written reason | `# fixture-scope-ok: <reason>` |
-| `check_assertion_weakening.py` | a PR must not loosen a test silently | `test-change-ok: <reason>` in the PR body |
-| `check_gate_integrity.py` | a PR must not weaken a check silently | `gate-change-ok: <reason>` in the PR body |
-| `check_coverage_floor.py` | `.coveragerc` `omit` never swallows `ingestion/`/`submission/` code | narrow the glob |
-| `check_required_checks_sync.py` | every context in `bin/required-checks.txt` is emitted by a job running on every PR | edit both together |
-| `check_layer_imports.py` | every `src/` import obeys `.layer-policy.yaml` (vendors only through a `_internal/utils` seam) | fix the import, or add a reasoned `allow` |
-| `check_dynamic_version_stub.py` | with poetry-dynamic-versioning on, `[tool.poetry] version` stays `0.0.0` | restore the stub |
-| `check_description_sync.sh` | `pyproject.toml` and `mkdocs.yml` carry one project description | edit both together |
-| `pin_contract_oracle.py` | (helper, not a gate) generates a `FileContract` column tuple + header-only fixture from a real CVM header | run `poetry run python bin/pin_contract_oracle.py --help` |
+| `check_function_length.py` | uma função tem no máximo 60 linhas, sem contar a docstring | divida-a |
+| `check_complexity.sh` | complexidade ciclomática: testes 1, src 2, bin 8 (mais a profundidade de aninhamento) | `# complexity-ok: <motivo>` no `def` |
+| `check_dead_code.py` | nenhum código que o vulture prove não referenciado (confiança >=80%) | apague-o |
+| `check_all_exports.py` | o `__all__` de um pacote nomeia todo membro público dos seus submódulos | exporte-o |
+| `check_one_assert.py` | um ponto de asserção por teste unitário; zero falha em qualquer lugar | `# one-assert-ok: <motivo>` |
+| `check_fixture_scope.py` | um escopo de fixture diferente de função exige um motivo escrito | `# fixture-scope-ok: <motivo>` |
+| `check_assertion_weakening.py` | um PR não pode afrouxar um teste em silêncio | `test-change-ok: <motivo>` no corpo do PR |
+| `check_gate_integrity.py` | um PR não pode enfraquecer uma verificação em silêncio | `gate-change-ok: <motivo>` no corpo do PR |
+| `check_coverage_floor.py` | o `omit` do `.coveragerc` nunca engole código de `ingestion/` | estreite o glob |
+| `check_required_checks_sync.py` | todo contexto de `bin/required-checks.txt` é emitido por um job que roda em todo PR | edite os dois juntos |
+| `check_layer_imports.py` | todo import de `src/` obedece ao `.layer-policy.yaml` (fornecedores só por uma costura em `_internal/utils`) | corrija o import, ou adicione um `allow` com motivo |
+| `check_dynamic_version_stub.py` | com o poetry-dynamic-versioning ligado, `[tool.poetry] version` fica em `0.0.0` | restaure o stub |
+| `check_description_sync.sh` | `pyproject.toml` e `mkdocs.yml` trazem a mesma descrição do projeto, escrita em pt-BR quando o `mkdocs.yml` declara `theme.language: pt-BR` (essa verificação é ignorada, com aviso, até o `bin/check_docs_language.py` chegar com a #397; o desvio no script deve ser removido nessa hora); a About do GitHub também é comparada quando há `GH_TOKEN`/`GITHUB_TOKEN` | edite os dois juntos |
+| `pin_contract_oracle.py` | (auxiliar, não é guarda) gera a tupla de colunas de um `FileContract` e a fixture só com o header a partir de um header real da CVM | rode `poetry run python bin/pin_contract_oracle.py --help` |
 
-The first five predate much of this tree, so they run through `bin/quality_ratchet.py` against
-a per-file baseline (`bin/quality_baseline.txt`, `<guard> <count> <path>`). A **new** file is
-held to the guard in full; an existing file may not go above its count, and when a fix brings it
-**below**, the gate fails until you lower the baseline:
+As cinco primeiras são anteriores a boa parte desta árvore, então rodam pelo `bin/quality_ratchet.py`
+contra um baseline por arquivo (`bin/quality_baseline.txt`, `<guarda> <contagem> <caminho>`). Um
+arquivo **novo** responde à guarda por inteiro; um arquivo existente não pode passar da sua
+contagem, e quando uma correção o leva **abaixo** dela, o gate falha até você baixar o baseline:
 
 ```bash
-poetry run python bin/quality_ratchet.py <guard> --write-baseline <guard command>
-# e.g. poetry run python bin/quality_ratchet.py complexity --write-baseline bash bin/check_complexity.sh
+poetry run python bin/quality_ratchet.py <guarda> --write-baseline <comando da guarda>
+# por exemplo: poetry run python bin/quality_ratchet.py complexity --write-baseline bash bin/check_complexity.sh
 ```
 
-`check_dead_code.py` skips when `vulture` is absent locally; CI installs it, so it always runs there.
+O `check_dead_code.py` é ignorado quando o `vulture` não está instalado localmente; o CI o instala,
+então lá ele sempre roda.
 
-## Template Drift
+## Deriva em Relação ao Template
 
-The repo carries a BlueprintX provenance stamp (`.blueprintx-provenance.yaml`). To compare it
-with the current template, run `python bin/check_template_drift.py --root . --blueprintx-root <checkout>`
-(or set `BLUEPRINTX_TEMPLATE_ROOT`); it is a report, not a gate. `bin/template_update.py` is a
-dry run unless `--apply` is passed; `--apply` writes files on a `chore/template-update-<short-sha>`
-branch, moves `blueprintx_commit` only when every file applied cleanly, and exits 1 otherwise.
-See [Template updates](docs/template-updates.md) for the known limits.
+O repositório carrega um carimbo de proveniência do BlueprintX (`.blueprintx-provenance.yaml`). Para
+compará-lo com o template atual, rode `python bin/check_template_drift.py --root . --blueprintx-root <checkout>`
+(ou defina `BLUEPRINTX_TEMPLATE_ROOT`); é um relatório, não um gate. O `bin/template_update.py` é um
+ensaio a menos que receba `--apply`; o `--apply` grava arquivos numa branch
+`chore/template-update-<short-sha>`, só move o `blueprintx_commit` quando todo arquivo foi aplicado
+sem conflito, e sai com código 1 caso contrário. Veja [Atualização do template](docs/template-updates.md)
+para os limites conhecidos.
 
 ### Docs and Hygiene Guards
 
@@ -193,67 +197,75 @@ docs gate enforces is declared in `docs/.docs-skeleton.yaml` and kept in step wi
 `bin/check_docs_sections.py` by a unit test. Scripts that run on the Windows CI job print ASCII
 only, because its console cannot encode symbols such as a check mark.
 
-## Pull Request Process
+## Processo de Pull Request
 
-1. **Create an Issue First**:
-   - Check existing issues on this repository's [GitHub Issues](../../issues) page
-   - Open a new issue if none exists for your work
+1. **Abra uma issue primeiro**:
+   - Confira as issues existentes na página de [Issues do GitHub](../../issues) deste repositório
+   - Abra uma issue nova com o template do repositório se não houver uma para o seu trabalho
+   - Diga o que você quer mudar e por quê, e liste os arquivos que serão tocados
+   - Em trabalhos não triviais, espere a issue ser aceita antes de escrever código
 
-2. **Opening a PR**:
-   - Fill out the PR template completely
-   - Include:
-     - Detailed description
-     - Changes made
-     - Testing performed
-     - Documentation updates
-     - Any technical debt created
+2. **Crie a branch a partir da branch padrão**:
+   - Nomeie como `<tipo>/<número-da-issue>-<slug>` (por exemplo `feat/42-user-authentication`);
+     veja "Convenção de Nomes de Branch" acima
 
-3. **Code Review**:
-   - CodeRabbit is asked for a review automatically when the PR opens, reopens or leaves
-     draft (`.github/workflows/coderabbit_trigger.yaml`). It will not review on its own here,
-     because the repository has fewer than 10 stars. To ask again by hand, comment
-     `@coderabbitai review`. If CodeRabbit answers "rate limited", `Review Retry` asks again
-     once the limit clears.
-   - `Review threads answered` (`review_threads.yaml`) stays red until every review thread has
-     a reply from you saying what changed and why, and is resolved, and a reviewer has reviewed
-     the latest commit. Resolving a thread does not re-run it, so re-run the check afterwards.
-   - `PR Quality Gate` (`pr-gate.yaml`) labels the PR and keeps one status comment up to date.
-     After the merge, `Reconcile Merged PRs` closes the linked issues and deletes the branch.
-   - Expect constructive feedback
-   - Address all review comments
-   - Update documentation as needed
-   - Keep commits logically organized
+3. **Abrindo o PR**:
+   - Coloque `Closes #<N>` no corpo do PR para que a issue feche quando o PR for mesclado
+   - Preencha o template de PR por completo
+   - Inclua:
+     - Descrição detalhada
+     - Mudanças feitas
+     - Testes realizados
+     - Atualizações de documentação
+     - Qualquer dívida técnica criada
 
-4. **Merge Approval**:
-   - Requires at least one approval
-   - All tests must pass
-   - Code coverage should not decrease
-   - Documentation must be updated
+4. **Revisão de código**:
+   - O CodeRabbit é chamado para revisar automaticamente quando o PR é aberto, reaberto ou sai
+     de rascunho (`.github/workflows/coderabbit_trigger.yaml`). Ele não revisa por conta própria
+     aqui, porque o repositório tem menos de 10 estrelas. Para pedir de novo à mão, comente
+     `@coderabbitai review`. Se o CodeRabbit responder "rate limited", o `Review Retry` pede de
+     novo quando o limite passar.
+   - O `Review threads answered` (`review_threads.yaml`) fica vermelho até que toda thread de
+     revisão tenha uma resposta sua dizendo o que mudou e por quê, esteja resolvida, e um revisor
+     tenha revisado o último commit. Resolver uma thread não o roda de novo, então rode a
+     verificação outra vez depois.
+   - O `PR Quality Gate` (`pr-gate.yaml`) rotula o PR e mantém um comentário de status atualizado.
+     Depois do merge, o `Reconcile Merged PRs` fecha as issues ligadas e apaga a branch.
+   - Espere feedback construtivo
+   - Responda a todos os comentários da revisão
+   - Atualize a documentação conforme necessário
+   - Mantenha os commits organizados de forma lógica
 
-### Baseline-Ratchet Guards: The Baseline PR Merges First
+5. **Aprovação do merge**:
+   - Exige pelo menos uma aprovação
+   - Todos os testes devem passar
+   - A cobertura de código não deve diminuir
+   - A documentação deve estar atualizada
 
-A baseline-ratchet guard grandfathers what exists today and gives every new file a budget of
-zero. The comment budget (`bin/check_comment_budget.py`, baseline `comment_budget_baseline.txt`)
-is the current one. The baseline is a snapshot of the default branch, so every PR that merges
-ahead of the PR that introduces or regenerates it adds files the snapshot has no row for, and
-that PR goes red after each branch update through no fault of its own.
+### Guardas de Baseline-Ratchet: o PR do Baseline Entra Primeiro
 
-- **The PR that introduces or regenerates a baseline merges first.** Hold the merge queue
-  until it lands; in a serial queue it otherwise never converges, and a red baseline PR that
-  is pushed to the back stays red.
-- **A later PR's new violations are its author's to fix, never to baseline.** Do not
-  regenerate the baseline to absorb them; the ratchet only goes down.
-- `--write-baseline` records the commit it measured in a `base <sha>` row (`unknown` when git
-  is unavailable) and prints it. A failing run prints `baselined at <sha>, HEAD is at <sha>`,
-  so a stale baseline is visible in the CI log instead of reading as a broken PR.
+Uma guarda de baseline-ratchet tolera o que existe hoje e dá a todo arquivo novo um orçamento
+zero. O orçamento de comentários (`bin/check_comment_budget.py`, baseline `comment_budget_baseline.txt`)
+é a guarda atual. O baseline é um retrato da branch padrão, então todo PR que entra antes do PR
+que o cria ou o regenera adiciona arquivos para os quais o retrato não tem linha, e esse PR fica
+vermelho a cada atualização de branch, sem culpa própria.
 
-## Best Practices
+- **O PR que cria ou regenera um baseline entra primeiro.** Segure a fila de merge até ele
+  chegar; numa fila serial, caso contrário, ela nunca converge, e um PR de baseline vermelho
+  empurrado para o fim da fila continua vermelho.
+- **As violações novas de um PR posterior são de quem o escreveu corrigir, nunca de baselinar.**
+  Não regenere o baseline para absorvê-las; o ratchet só desce.
+- O `--write-baseline` registra o commit medido numa linha `base <sha>` (`unknown` quando o git
+  não está disponível) e o imprime. Uma execução que falha imprime `baselined at <sha>, HEAD is
+  at <sha>`, de modo que um baseline velho aparece no log do CI em vez de parecer um PR quebrado.
 
-- **Keep branches focused** - one feature/bugfix per branch
-- **Make small, frequent commits** - easier to review
-- **Write descriptive commit messages** - explain why, not just what
-- **Update documentation** - when adding new features
-- **Follow existing patterns** - maintain consistency
-- **Communicate early** - if you're stuck or need clarification
+## Boas Práticas
 
-We appreciate your contributions and look forward to collaborating with you!
+- **Mantenha as branches focadas**: uma funcionalidade ou correção por branch
+- **Faça commits pequenos e frequentes**: são mais fáceis de revisar
+- **Escreva mensagens de commit descritivas**: explique o porquê, não só o quê
+- **Atualize a documentação**: ao adicionar funcionalidades novas
+- **Siga os padrões existentes**: mantenha a consistência
+- **Comunique-se cedo**: se estiver travado ou precisar de esclarecimento
+
+Agradecemos suas contribuições e esperamos colaborar com você!
