@@ -321,9 +321,22 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 	list of tuple
 		``(lineno, name, origin)`` per binding; ``origin`` is ``(module, attribute)`` for an
 		import (``attribute`` is ``""`` for ``import a.b as x``) and ``None`` for any other
-		binding, which shadows an earlier import of the same name.
+		binding, which shadows an earlier import of the same name. A function's parameters
+		bind at its own line, so a parameter shadows an enclosing import for every class
+		defined in the body.
 	"""
 	list_bindings = []
+	cls_arguments = getattr(cls_scope, "args", None)
+	if isinstance(cls_arguments, ast.arguments):
+		list_bindings.extend(
+			(cls_scope.lineno, cls_arg.arg, None)
+			for cls_arg in (
+				*cls_arguments.posonlyargs,
+				*cls_arguments.args,
+				*cls_arguments.kwonlyargs,
+				*filter(None, (cls_arguments.vararg, cls_arguments.kwarg)),
+			)
+		)
 	list_stack = list(ast.iter_child_nodes(cls_scope))
 	while list_stack:
 		cls_node = list_stack.pop()
@@ -515,6 +528,24 @@ def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_parents: d
 	return False
 
 
+def union_members(cls_annotation: ast.expr) -> list:
+	"""Flatten a ``|`` union into its leaf members, however it is nested.
+
+	Parameters
+	----------
+	cls_annotation : ast.expr
+		An annotation, possibly a chain of ``ast.BinOp`` with ``ast.BitOr``.
+
+	Returns
+	-------
+	list of ast.expr
+		Every non-union member, so ``a | b | c`` yields three members in any grouping.
+	"""
+	if isinstance(cls_annotation, ast.BinOp) and isinstance(cls_annotation.op, ast.BitOr):
+		return [*union_members(cls_annotation.left), *union_members(cls_annotation.right)]
+	return [cls_annotation]
+
+
 def annotation_key(cls_annotation: ast.expr | None) -> str:
 	"""Reduce an annotation to the single type name used to look up expected prefixes.
 
@@ -534,7 +565,7 @@ def annotation_key(cls_annotation: ast.expr | None) -> str:
 		return ""
 	if isinstance(cls_annotation, ast.BinOp) and isinstance(cls_annotation.op, ast.BitOr):
 		tuple_keys = tuple(
-			{annotation_key(cls_side) for cls_side in (cls_annotation.left, cls_annotation.right)}
+			{annotation_key(cls_member) for cls_member in union_members(cls_annotation)}
 			- {"", "None"}
 		)
 		return tuple_keys[0] if len(tuple_keys) == 1 else ""

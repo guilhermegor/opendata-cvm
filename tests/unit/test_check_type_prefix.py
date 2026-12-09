@@ -545,7 +545,21 @@ def test_import_inside_the_enclosing_function_still_resolves(tmp_path: Path) -> 
 	assert _names(tmp_path, str_src) == []
 
 
-@pytest.mark.parametrize("str_annotation", ["int | str", "str | int"])
+def test_parameter_shadowing_an_import_is_not_third_party(tmp_path: Path) -> None:
+	"""A function parameter rebinds the imported name for a class defined in the body."""
+	str_src = (
+		"from json import JSONEncoder as cls_base\n"
+		"class Local:\n\tdef default(self, str_value):\n\t\treturn 1\n"
+		"def build(cls_base):\n"
+		"\tclass E(cls_base):\n\t\tdef default(self, value):\n\t\t\treturn 1\n\treturn E\n"
+	)
+	assert _names(tmp_path, str_src) == ["value"]
+
+
+@pytest.mark.parametrize(
+	"str_annotation",
+	["int | str", "str | int", "int | str | bool", "int | bool | str", "str | None | int"],
+)
 def test_multi_type_union_is_not_measured(tmp_path: Path, str_annotation: str) -> None:
 	"""A union of distinct types names no single prefix, whatever the member order."""
 	path_file = tmp_path / "m.py"
