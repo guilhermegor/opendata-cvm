@@ -338,10 +338,52 @@ def _compare_problems(
             list_masked = [str_v for str_v in list_values if _is_masked_value(str_v)]
             if not (bool_ident and list_masked):
                 continue
-            if not _line_allowed(list_lines, cls_node.lineno):
+            if not _span_allowed(list_lines, cls_node):
                 list_problems.append(_mask_message(path_file, cls_node.lineno, list_masked[0]))
             break
     return list_problems
+
+
+def _is_unmask_call(cls_call: ast.Call) -> bool:
+    """Return whether a call is ``unmask_cpf``/``unmask_cnpj`` (bare or attribute).
+
+    A masked literal handed to an ``unmask_*`` helper is the fix the gate recommends,
+    not a comparison, so its keyword arguments are never findings.
+
+    Parameters
+    ----------
+    cls_call : ast.Call
+        The call node.
+
+    Returns
+    -------
+    bool
+        ``True`` when the called name starts with ``unmask_``.
+    """
+    cls_func = cls_call.func
+    str_name = cls_func.id if isinstance(cls_func, ast.Name) else getattr(cls_func, "attr", "")
+    return str_name.startswith("unmask_")
+
+
+def _span_allowed(list_lines: list[str], cls_node: ast.expr) -> bool:
+    """Return whether any line a node spans carries a valid escape-hatch reason.
+
+    Parameters
+    ----------
+    list_lines : list of str
+        The source file, split into lines.
+    cls_node : ast.expr
+        The node whose ``lineno``..``end_lineno`` span is checked.
+
+    Returns
+    -------
+    bool
+        ``True`` when one line of the span carries a non-empty reason.
+    """
+    int_end = cls_node.end_lineno or cls_node.lineno
+    return any(
+        _line_allowed(list_lines, int_line) for int_line in range(cls_node.lineno, int_end + 1)
+    )
 
 
 def _keyword_problems(
@@ -364,10 +406,14 @@ def _keyword_problems(
         Human-readable findings; empty when the file complies.
     """
     list_problems: list[str] = []
-    for cls_node in ast.walk(cls_tree):
-        if not isinstance(cls_node, ast.keyword) or cls_node.arg is None:
-            continue
-        if not _RE_IDENT_NAME.search(cls_node.arg):
+    list_keywords = [
+        cls_kw
+        for cls_call in ast.walk(cls_tree)
+        if isinstance(cls_call, ast.Call) and not _is_unmask_call(cls_call)
+        for cls_kw in cls_call.keywords
+    ]
+    for cls_node in list_keywords:
+        if cls_node.arg is None or not _RE_IDENT_NAME.search(cls_node.arg):
             continue
         cls_value = cls_node.value
         if not (isinstance(cls_value, ast.Constant) and isinstance(cls_value.value, str)):

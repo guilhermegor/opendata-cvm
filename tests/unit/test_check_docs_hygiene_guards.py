@@ -306,3 +306,21 @@ def test_identifier_masking_links_operands_only_through_equality(
 ) -> None:
 	"""``==``/``!=`` chains compare the identifier with the literal; ordering ops do not."""
 	assert _masking_exit(tmp_path, str_source, monkeypatch) == int_expected
+
+
+def test_identifier_masking_accepts_a_masked_literal_passed_to_unmask(tmp_path: Path) -> None:
+	"""The gate's own advice, ``unmask_cnpj(str_cnpj="<masked>")``, is not a finding."""
+	(tmp_path / "src").mkdir()
+	str_line = 'x = br_identifiers.unmask_cnpj(str_cnpj="12.345.678/0001-95")\n'
+	(tmp_path / "src" / "m.py").write_text(str_line, encoding="utf-8")
+	assert mask.main(["--root", str(tmp_path)]) == 0
+
+
+def test_identifier_masking_honours_the_hatch_on_any_line_of_a_comparison(
+	tmp_path: Path,
+) -> None:
+	"""A reasoned marker on a later line of a multi-line comparison exempts it."""
+	(tmp_path / "src").mkdir()
+	str_src = 'ok = (\n\trow.cpf\n\t== "123.456.789-01"  # identifier-mask-ok: fixture\n)\n'
+	(tmp_path / "src" / "m.py").write_text(str_src, encoding="utf-8")
+	assert mask.main(["--root", str(tmp_path)]) == 0
