@@ -59,7 +59,7 @@ cai na versão mais nova.
 
 **Como adicionar uma página:** crie o `.md` em `docs/` e registre-o no `nav:` do `mkdocs.yml` no
 mesmo commit. A referência da API é um **diretório** (`docs/api/`): a entrada de um novo leitor ou
-serializador vai em `docs/api/reference.md`, nunca em um `docs/api.md`. As páginas obrigatórias
+serializador vai na página do seu portal root em `docs/api/` (veja `docs/api/index.md`), nunca em um `docs/api.md`. As páginas obrigatórias
 estão em `docs/.docs-skeleton.yaml` e são verificadas por `bin/check_docs_sections.py`.
 
 **Como cada peça se encaixa:**

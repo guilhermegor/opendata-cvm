@@ -53,14 +53,14 @@ commit they are created, or MkDocs silently omits them from navigation.
 Two published pages carry a **roster derived from the package**, and both must be
 updated in the same commit as the reader that changes them:
 
-- `docs/api/reference.md` — the per-reader API reference.
+- the `docs/api/<group>.md` page of the reader's portal root — the per-reader API reference.
 - `docs/ingestion/meta.md` — the `Meta*Reader` table **and** its three "N readers"
   claims.
 
-`meta.md` is the one that gets forgotten: adding a reader means touching `api/reference.md`,
+`meta.md` is the one that gets forgotten: adding a reader means touching its `api/<group>.md`,
 `index.md`, the `nav`, and the root `AGENTS.md`, and `meta.md` is not on that
 reflex list. It sat at "30 readers" through **seven** consecutive reader PRs while
-`api/reference.md` correctly said 37 — nothing looked inconsistent, because no gate compared
+the API reference correctly said 37 — nothing looked inconsistent, because no gate compared
 either page to the package.
 
 It is now gated: `tests/unit/test_meta_readers.py` derives the roster and the counts
@@ -70,12 +70,16 @@ follows it. (#155)
 
 ## The API reference is a directory (#371)
 
-`docs/api/` holds `index.md` (overview) and `reference.md` (the per-symbol roster) — **never a
-single `docs/api.md`**. Splitting it later rots every published deep link (`/<version>/api/#anchor`
-lives forever once `mike` versions the site). New API entries go in `docs/api/reference.md` (or a
-sibling page under `docs/api/`, registered in `nav:` in the same commit). Link to it as
-`api/reference.md` / `../api/reference.md`, never `api.md`; `test_docs_skeleton_sync.py` fails if
-`docs/api.md` reappears.
+`docs/api/` is **one page per portal root, or per group of tiny roots** (#100), mirroring
+`src/opendata_cvm/ingestion/<root>/` — **never a single `docs/api.md`**. `index.md` is the overview
+and carries the root → page table; `reference.md` is only "Importação e extensão" (import surface,
+the 0.26.0 breaking change, how to extend); the per-symbol roster lives in the group pages
+(`fi.md`, `fundos_estruturados.md`, `securitizacao.md`, `prestadores.md`, `ofertas.md`,
+`cadastros_e_atos.md`, `cia_aberta.md`, `meta.md`). A new reader goes in the page of its root; a root
+that fits no group gets its own page, registered in `nav:` **and** in the `index.md` table in the
+same commit. Link to the directory as `api/index.md` / `../api/index.md`, never `api.md`;
+`test_docs_skeleton_sync.py` fails if `docs/api.md` reappears. The old `/api/reference/#<Symbol>`
+anchors have no redirect (deliberate: no plugin dependency for a second URL move).
 
 Other layout pieces from the BlueprintX template: `docs/examples.md` (task recipes),
 `docs/stylesheets/brand.css` (wired through `extra_css`), `docs/assets/logo.png` (`theme.logo` and
