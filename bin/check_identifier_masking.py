@@ -236,11 +236,11 @@ def _string_literal_problems(
         str_segment = ast.get_source_segment(str_source, cls_node) or ""
         list_found = _text_problems(str_segment, path_file, cls_node.lineno)
         counter_seen = collections.Counter(str_value for _, str_value in list_found)
-        for int_line, str_value in _text_problems(cls_node.value, path_file, cls_node.lineno):
+        for _, str_value in _text_problems(cls_node.value, path_file, cls_node.lineno):
             if counter_seen[str_value] > 0:
                 counter_seen[str_value] -= 1
                 continue
-            list_found.append((int_line, str_value))
+            list_found.append((cls_node.lineno, str_value))
         for int_line, str_value in list_found:
             if _line_allowed(list_lines, int_line):
                 continue
@@ -417,7 +417,9 @@ def _discovered_files(path_src: pathlib.Path) -> tuple[list[pathlib.Path], list[
     tuple of (list of pathlib.Path, list of pathlib.Path)
         ``(list_py, list_sql)``, both sorted; empty when ``src/`` has no such files.
     """
-    list_py = sorted(p for p in path_src.rglob("*.py") if "__pycache__" not in p.parts)
+    list_py = sorted(
+        path_py for path_py in path_src.rglob("*.py") if "__pycache__" not in path_py.parts
+    )
     list_sql = sorted(path_src.rglob("*.sql"))
     return list_py, list_sql
 

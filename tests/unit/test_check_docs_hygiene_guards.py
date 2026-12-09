@@ -270,6 +270,17 @@ def test_identifier_masking_honours_the_hatch_on_a_parsed_literal(
 	assert _masking_exit(tmp_path, str_source, monkeypatch) == 0
 
 
+def test_identifier_masking_reports_a_parsed_only_match_at_the_literal_line(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""An escaped newline must not shift the finding onto a line carrying an unrelated marker."""
+	str_source = (
+		'query = ("SELECT 1\\nWHERE \\"cpf\\" = \'123.456.789-01\'"\n'
+		"\t)  # identifier-mask-ok: marker on an unrelated line\n"
+	)
+	assert _masking_exit(tmp_path, str_source, monkeypatch) == 1
+
+
 @pytest.mark.parametrize(
 	("str_source", "int_expected"),
 	[
