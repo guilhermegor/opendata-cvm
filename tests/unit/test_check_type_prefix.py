@@ -397,13 +397,13 @@ def test_report_never_fails(tmp_path: Path) -> None:
 	assert cls_ctp.main(["--report", str(path_file)]) == 0
 
 
-def _fake_plugin(path_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _fake_plugin(path_tmp: Path, cls_monkeypatch: pytest.MonkeyPatch) -> None:
 	"""Create ``plug411/`` with ``__init__`` and ``plugin.py`` and put it on ``sys.path``."""
 	path_pkg = path_tmp / "plug411"
 	path_pkg.mkdir()
 	(path_pkg / "__init__.py").write_text("", encoding="utf-8")
 	(path_pkg / "plugin.py").write_text("", encoding="utf-8")
-	monkeypatch.syspath_prepend(str(path_tmp))
+	cls_monkeypatch.syspath_prepend(str(path_tmp))
 
 
 def test_entry_point_submodule_resolves_to_its_own_file(
@@ -482,7 +482,9 @@ def test_explicit_file_outside_the_scan_dirs_is_skipped() -> None:
 def test_async_for_target_is_labelled_loop(tmp_path: Path) -> None:
 	"""``async for`` targets are loop bindings, not plain assignments."""
 	path_file = tmp_path / "m.py"
-	path_file.write_text("async def int_f(list_x):\n\tasync for x in list_x:\n\t\tpass\n")
+	path_file.write_text(
+		"async def int_f(list_x):\n\tasync for x in list_x:\n\t\tpass\n", encoding="utf-8"
+	)
 	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
 	assert [tuple_item[3] for tuple_item in list_found] == ["loop"]
 
@@ -572,3 +574,11 @@ def test_nullable_single_type_is_still_measured(tmp_path: Path) -> None:
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(int_x: str | None):\n\tpass\n", encoding="utf-8")
 	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
+
+
+def test_this_test_file_passes_its_own_gate() -> None:
+	"""The gate's own tests follow the rule they enforce, helpers included."""
+	list_found = cls_ctp.file_findings(
+		Path(__file__), TUPLE_PREFIXES, cls_ctp.pytest_fixture_registry()
+	)
+	assert list_found == []
