@@ -64,7 +64,7 @@ TUPLE_SCAN_DIRS = ("src", "tests", "bin")
 STR_PYTEST_PLUGIN_GROUP = "pytest11"
 RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
-TUPLE_RECEIVERS = ("self", "cls", "_")
+TUPLE_RECEIVERS = ("self", "cls")
 TUPLE_FLAGS = ("--report", "--mismatches")
 RE_OPT_OUT = re.compile(r"#\s*prefix-ok:\s*\S")
 TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
@@ -578,8 +578,8 @@ def annotation_key(cls_annotation: ast.expr | None) -> str:
 	return ""
 
 
-def scope_chain(cls_node: ast.AST, dict_parents: dict) -> tuple:
-	"""Return ``(kind, enclosing function, enclosing class)`` for a node.
+def scope_kind(cls_node: ast.AST, dict_parents: dict) -> str:
+	"""Return the kind of the NEAREST scope enclosing a node.
 
 	Parameters
 	----------
@@ -590,22 +590,18 @@ def scope_chain(cls_node: ast.AST, dict_parents: dict) -> tuple:
 
 	Returns
 	-------
-	tuple
-		``kind`` is ``module``, ``class`` or ``function``; the other two are the nearest
-		enclosing definitions or ``None``.
+	str
+		``function`` (a def or lambda), ``class`` or ``module``, from the first scope node met
+		walking outwards; a class body nested in a function is ``class``, not ``function``.
 	"""
-	cls_func = None
-	cls_class = None
 	cls_cur = dict_parents.get(cls_node)
 	while cls_cur is not None:
-		if cls_func is None and isinstance(cls_cur, ast.FunctionDef | ast.AsyncFunctionDef):
-			cls_func = cls_cur
-		if cls_class is None and isinstance(cls_cur, ast.ClassDef):
-			cls_class = cls_cur
+		if isinstance(cls_cur, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+			return "function"
+		if isinstance(cls_cur, ast.ClassDef):
+			return "class"
 		cls_cur = dict_parents.get(cls_cur)
-	if cls_func is not None:
-		return "function", cls_func, cls_class
-	return ("class" if cls_class is not None else "module"), None, cls_class
+	return "module"
 
 
 def is_fixture_consumer(
@@ -750,6 +746,37 @@ def owner_function(cls_arg: ast.arg, dict_parents: dict) -> ast.AST | None:
 	return dict_parents.get(dict_parents.get(cls_arg))
 
 
+def is_receiver(str_name: str, str_source: str, cls_node: ast.AST, dict_parents: dict) -> bool:
+	"""Return whether a binding is the receiver the language injects, not a name the code chooses.
+
+	Parameters
+	----------
+	str_name : str
+		The bound name.
+	str_source : str
+		The binding kind from ``binding_sites``.
+	cls_node : ast.AST
+		The binding node.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	bool
+		True only for ``self`` / ``cls`` as the first parameter of a function defined directly in
+		a class body; a loop, ``with`` or assignment target of that name is the code's own.
+	"""
+	if str_name not in TUPLE_RECEIVERS or str_source != "param":
+		return False
+	cls_owner = owner_function(cls_node, dict_parents)
+	if not isinstance(cls_owner, ast.FunctionDef | ast.AsyncFunctionDef):
+		return False
+	if not isinstance(dict_parents.get(cls_owner), ast.ClassDef):
+		return False
+	list_params = [*cls_owner.args.posonlyargs, *cls_owner.args.args]
+	return bool(list_params) and list_params[0] is cls_node
+
+
 def is_exempt(
 	str_name: str,
 	str_source: str,
@@ -780,12 +807,13 @@ def is_exempt(
 	bool
 		True for receivers, dunders, injected fixtures and overridden third-party parameters.
 	"""
-	if str_name in TUPLE_RECEIVERS or (str_name.startswith("__") and str_name.endswith("__")):
+	if str_name == "_" or (str_name.startswith("__") and str_name.endswith("__")):
+		return True
+	if is_receiver(str_name, str_source, cls_node, dict_parents):
 		return True
 	if str_source == "assign":
 		return (
-			str_name in TUPLE_FRAMEWORK_NAMES
-			and scope_chain(cls_node, dict_parents)[0] != "function"
+			str_name in TUPLE_FRAMEWORK_NAMES and scope_kind(cls_node, dict_parents) != "function"
 		)
 	if str_source != "param":
 		return False
@@ -857,7 +885,7 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 			continue
 		if is_exempt(str_name, str_source, cls_node, dict_parents, path_file, tuple_fixtures):
 			continue
-		str_kind = "function" if str_source == "param" else scope_chain(cls_node, dict_parents)[0]
+		str_kind = "function" if str_source == "param" else scope_kind(cls_node, dict_parents)
 		list_found.append((int_line, str_name, str_kind, str_source))
 	return list_found
 

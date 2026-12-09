@@ -582,3 +582,35 @@ def test_this_test_file_passes_its_own_gate() -> None:
 		Path(__file__), TUPLE_PREFIXES, cls_ctp.pytest_fixture_registry()
 	)
 	assert list_found == []
+
+
+def test_framework_name_in_a_class_nested_in_a_function_is_exempt(tmp_path: Path) -> None:
+	"""The nearest scope decides: a class body inside a function is still a class body."""
+	assert _names(tmp_path, "def int_f():\n\tclass M:\n\t\tmodel_config = 1\n") == []
+
+
+def test_class_nested_in_a_function_is_labelled_class(tmp_path: Path) -> None:
+	"""The reported scope kind is the nearest one, not ``function`` for any function ancestor."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def int_f():\n\tclass M:\n\t\tx = 1\n", encoding="utf-8")
+	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	assert [tuple_item[2] for tuple_item in list_found] == ["class"]
+
+
+@pytest.mark.parametrize(
+	("str_src", "list_expected"),
+	[
+		("for cls in []:\n\tpass\n", ["cls"]),
+		("self = 1\n", ["self"]),
+		("with open('f') as cls:\n\tpass\n", ["cls"]),
+		("def f(self):\n\tpass\n", ["self"]),
+		("class A:\n\tdef m(this, self):\n\t\tpass\n", ["this", "self"]),
+		("class A:\n\tdef m(self):\n\t\tdef inner(self):\n\t\t\tpass\n", ["self"]),
+		("for _ in []:\n\tpass\n", []),
+	],
+)
+def test_receiver_is_exempt_only_as_the_first_method_parameter(
+	tmp_path: Path, str_src: str, list_expected: list
+) -> None:
+	"""``self``/``cls`` bind only as a method's first parameter; ``_`` is always free."""
+	assert _names(tmp_path, str_src) == list_expected
