@@ -110,7 +110,6 @@ base 46abf1e586d3c07116ef5a150b670ef40a977e9b
 1 src/opendata_cvm/_internal/config/contracts/registro_fundo.py
 1 src/opendata_cvm/_internal/config/contracts/registro_subclasse.py
 1 src/opendata_cvm/_internal/config/contracts/vlmo_cia_aberta.py
-6 src/opendata_cvm/_internal/utils/br_identifiers.py
 14 src/opendata_cvm/_internal/utils/dtypes.py
 15 src/opendata_cvm/_internal/utils/http_downloader.py
 14 src/opendata_cvm/_internal/utils/logs.py

@@ -26,6 +26,7 @@ layers:
   "_internal/utils":
     allow: &utils_allow
       pandas: "the seam layer owns the pandas surface (frames, dtypes, tabular_reader)"
+      purepii_br: "the seam layer re-exports the CNPJ/CPF helpers (utils.br_identifiers); callers import the seam"
 
   "_internal/utils/*":
     allow: *utils_allow
