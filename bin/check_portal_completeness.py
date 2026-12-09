@@ -115,9 +115,6 @@ _IMPLEMENTED_PACKAGES: frozenset[str] = frozenset(
 )
 
 
-# ---------------------------------------------------------------------------------------------
-# Pure logic (no network) — the gap, unit-tested.
-# ---------------------------------------------------------------------------------------------
 
 
 def missing_packages(
@@ -198,9 +195,6 @@ def build_issue_body(list_missing: list[str], int_published: int) -> str:
 	)
 
 
-# ---------------------------------------------------------------------------------------------
-# Network — fetch the portal index and upsert the tracking issue.
-# ---------------------------------------------------------------------------------------------
 
 
 def fetch_published(int_timeout_s: int = 60) -> frozenset[str]:
@@ -223,7 +217,7 @@ def fetch_published(int_timeout_s: int = 60) -> frozenset[str]:
 	"""
 	cls_request = urllib.request.Request(  # noqa: S310
 		f"{_CKAN_HOST}{_CKAN_PACKAGE_LIST_PATH}",
-		headers={"User-Agent": "filings-cvm portal-completeness bot"},
+		headers={"User-Agent": "opendata-cvm portal-completeness bot"},
 	)
 	with urllib.request.urlopen(cls_request, timeout=int_timeout_s) as cls_response:  # noqa: S310
 		dict_payload = json.loads(cls_response.read())

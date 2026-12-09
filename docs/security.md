@@ -36,6 +36,13 @@ multilinguagem ou de varredura de contêineres/IaC.
 - `poetry export --with dev,docs` gera o lock fixado; `pip-audit --no-deps --disable-pip --strict`
   consulta as bases sem resolver nem criar venv. Audita o que o lock fixa, não o que está instalado.
 - Cobre todos os grupos (principal, `dev`, `docs`).
+- O export usa `poetry run poetry export`, não `poetry export`: o `poetry-plugin-export` é
+  dependência de dev, carregado pelo Poetry do venv e nunca pelo do sistema que o CI usa
+  (*"The requested command export does not exist"*).
+- O arquivo temporário é removido por um `trap` com aspas duplas (`shellcheck disable=SC2064`):
+  a variável é local à função e já não existe quando o `trap` dispara na saída.
+- O serviço de vulnerabilidades é o `pypi` padrão do `pip-audit`; não há resolução de dependências
+  porque o export já vem totalmente fixado.
 - **CI:** passo único, no job Linux / Python 3.12. O `pip-audit` avalia os marcadores de ambiente do
   export contra o interpretador em execução, então cada perna auditaria uma fatia diferente do mesmo
   lock.

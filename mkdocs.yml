@@ -1,28 +1,13 @@
-site_name: filings-cvm
+site_name: opendata-cvm
 site_description: Biblioteca Python para os padrões de arquivo XML regulatórios da CVM.
-site_url: https://guilhermegor.github.io/filings-cvm/
-repo_url: https://github.com/guilhermegor/filings-cvm
+site_url: https://guilhermegor.github.io/opendata-cvm/
+repo_url: https://github.com/guilhermegor/opendata-cvm
 docs_dir: docs
 nav:
   - Início: index.md
   - Guia:
       - Uso: usage.md
       - Exemplos: examples.md
-  - Envio (→ CVM):
-      - Perfil Mensal: submission/perfil_mensal.md
-      - Perfil Mensal original: submission/perfil_mensal_original.md
-      - Informe Diário: submission/informe_diario.md
-      - Informe Diário V3: submission/informe_diario_v3.md
-      - Informe de Portabilidade: submission/informe_portabilidade.md
-      - Informe Quadrimestral: submission/informe_quadrimestral.md
-      - Informe Trimestral V1: submission/informe_trimestral_v1.md
-      - Informe de Fundo 157: submission/inf_fundo_157.md
-      - Lâmina V3: submission/lamina.md
-      - Extrato V3: submission/extrato.md
-      - Informe Mensal FIDC: submission/inf_mensal_fidc.md
-      - CDA: submission/cda.md
-      - Cadastro de Ativos: submission/cadastro_ativos.md
-      - Informe Mensal INR: submission/inr_mensal.md
   - Leitura (← CVM):
       - Visão geral: ingestion/index.md
       - Informe Diário FIF: ingestion/informe_diario.md
@@ -79,10 +64,19 @@ nav:
       - Completude do portal (job semanal): ingestion/portal_completeness.md
   - Referência da API:
       - Visão geral: api/index.md
-      - Referência: api/reference.md
+      - Fundos de Investimento (fi): api/fi.md
+      - Fundos estruturados: api/fundos_estruturados.md
+      - Securitização e CEPAC: api/securitizacao.md
+      - Prestadores de serviço: api/prestadores.md
+      - Ofertas e crowdfunding: api/ofertas.md
+      - Cadastros avulsos e atos: api/cadastros_e_atos.md
+      - Companhias abertas: api/cia_aberta.md
+      - META: api/meta.md
+      - Importação e extensão: api/reference.md
   - Projeto:
       - Perguntas frequentes: faq.md
       - Contribuindo: contributing.md
+      - Lançamento do 1.0.0: releasing-1-0-0.md
       - Segurança das dependências: security.md
       - Atualizações do template: template-updates.md
       - Histórico de versões: changelog.md
