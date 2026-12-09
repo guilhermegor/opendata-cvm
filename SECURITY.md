@@ -1,5 +1,7 @@
 # Security Policy
 
+> Para reportar uma vulnerabilidade, use o relato privado do GitHub: aba **Security** do repositório, **Report a vulnerability**. Não abra uma issue pública. O restante desta política está em inglês de propósito.
+
 ## Supported versions
 
 `opendata-cvm` is published on [PyPI](https://pypi.org/project/opendata-cvm/) and is still in
