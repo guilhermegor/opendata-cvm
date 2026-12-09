@@ -57,9 +57,11 @@ poetry run python bin/check_type_prefix.py --report       # contagem por área, 
 poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação (medição)
 ```
 
-Isentos: `self`/`cls`/`_`/dunders, fixtures do pytest e de plugins instalados pedidas por
+Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de função definida
+diretamente no corpo de uma classe (`for cls in ...` e `self = ...` são reportados), fixtures do pytest e de plugins instalados pedidas por
 funções `test_*`/`@fixture` em `tests/`, parâmetros de funções de hook `pytest_*` em `tests/`,
-`model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe, e parâmetros de
+`model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe (vale o escopo
+mais próximo: uma classe dentro de função continua sendo classe), e parâmetros de
 método (não dunder) que sobrescreve um método de classe-base de terceiros.
 A classe-base é resolvida pelos imports visíveis no escopo da própria classe; uma base
 local intermediária não é seguida, então o método que herda de terceiros através dela é
@@ -68,7 +70,8 @@ reportado (use `# prefix-ok: <motivo>` nesse caso).
 Um nome que a biblioteca publica (por exemplo o parâmetro público `date_ref`, cuja renomeação
 quebraria os consumidores) sai da guarda por linha, com motivo obrigatório, no mesmo molde do
 `# dtype-ok:`: `# prefix-ok: <motivo>`. Atributos de instância (`self.x = ...`) não são
-verificados.
+verificados; já os campos declarados no corpo da classe (dataclass, NamedTuple, Enum, TypedDict)
+são, e quando são API pública exigem `# prefix-ok: <motivo>`.
 
 ⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) e a
 resolução das classes-base importam o que está instalado no interpretador. Rode a guarda no

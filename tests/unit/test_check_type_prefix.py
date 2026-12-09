@@ -7,6 +7,8 @@ source with the exemption withdrawn is reported.
 
 import importlib.util
 from pathlib import Path
+import tokenize
+from unittest.mock import Mock
 
 import pytest
 
@@ -30,7 +32,12 @@ def _names(
 	path_file = path_tmp / str_filename
 	path_file.parent.mkdir(parents=True, exist_ok=True)
 	path_file.write_text(str_src, encoding="utf-8")
-	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, tuple_fixtures)
+	path_root_saved = cls_ctp.PATH_ROOT
+	cls_ctp.PATH_ROOT = path_tmp
+	try:
+		list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, tuple_fixtures)
+	finally:
+		cls_ctp.PATH_ROOT = path_root_saved
 	return [tuple_item[1] for tuple_item in list_found]
 
 
@@ -289,7 +296,8 @@ def test_framework_read_name_inside_a_function_is_flagged(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize(
-	("str_filename", "list_expected"), [("tests/t.py", []), ("src/t.py", ["monkeypatch"])]
+	("str_filename", "list_expected"),
+	[("tests/t.py", []), ("src/t.py", ["monkeypatch"]), ("src/pkg/tests/t.py", ["monkeypatch"])],
 )
 def test_tests_directory_is_judged_from_the_repo_relative_path(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, str_filename: str, list_expected: list
@@ -614,3 +622,45 @@ def test_receiver_is_exempt_only_as_the_first_method_parameter(
 ) -> None:
 	"""``self``/``cls`` bind only as a method's first parameter; ``_`` is always free."""
 	assert _names(tmp_path, str_src) == list_expected
+
+
+def test_relative_import_shadows_an_earlier_third_party_alias(tmp_path: Path) -> None:
+	"""``from .local import Base`` rebinds ``Base`` to first-party code, so it is not resolved."""
+	str_src = (
+		"from json import JSONEncoder as Base\nfrom .local import Base\n"
+		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == ["value"]
+
+
+def test_unknown_options_lists_only_undefined_dash_tokens() -> None:
+	"""The query reports typos and single-dash tokens; filenames and known flags pass."""
+	list_argv = ["--reprot", "-x", "a.py", "--report"]
+	assert cls_ctp.unknown_options(list_argv) == ["--reprot", "-x"]
+
+
+def test_clean_run_prints_ascii_only(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+	"""A non-UTF-8 stdout (cp1252) must not crash a clean run, so its line is plain ASCII."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("int_x = 1\n", encoding="utf-8")
+	cls_ctp.main([str(path_file)])
+	assert capsys.readouterr().out.isascii()
+
+
+def test_find_spec_value_error_is_treated_as_absent(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""``find_spec`` raises ``ValueError`` for a ``sys.modules`` entry with no spec."""
+	monkeypatch.setattr(cls_ctp.importlib.util, "find_spec", Mock(side_effect=ValueError("x")))
+	assert cls_ctp.entry_point_path("broken411") is None
+
+
+def test_opt_out_failure_is_a_finding_not_a_crash(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A tokenizer failure after a successful parse is reported as ``<unparsable>``."""
+	monkeypatch.setattr(cls_ctp, "opt_out_lines", Mock(side_effect=tokenize.TokenError("x")))
+	assert _names(tmp_path, "int_x = 1\n") == ["<unparsable>"]
+
+
+def test_opt_out_lines_are_a_frozenset() -> None:
+	"""Membership is O(1) per binding, not a tuple scan."""
+	assert cls_ctp.opt_out_lines("x = 1  # prefix-ok: public\n") == frozenset({1})

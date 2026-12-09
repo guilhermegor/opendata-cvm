@@ -48,6 +48,7 @@ import ast
 import collections
 import functools
 import importlib
+import importlib.machinery
 import importlib.metadata
 import importlib.util
 import io
@@ -212,6 +213,26 @@ def is_fixture_decorator(cls_dec: ast.expr) -> bool:
 	return isinstance(cls_target, ast.Name) and cls_target.id == "fixture"
 
 
+def find_module_spec(str_name: str) -> importlib.machinery.ModuleSpec | None:
+	"""Locate a top-level module without importing it, treating a broken spec as absent.
+
+	Parameters
+	----------
+	str_name : str
+		A top-level module name.
+
+	Returns
+	-------
+	importlib.machinery.ModuleSpec or None
+		The spec, or ``None`` when the module is missing or ``find_spec`` raises ``ValueError``
+		(a ``sys.modules`` entry whose ``__spec__`` is ``None``).
+	"""
+	try:
+		return importlib.util.find_spec(str_name)
+	except ValueError:
+		return None
+
+
 def entry_point_path(str_value: str) -> pathlib.Path | None:
 	"""Locate, without importing, what a ``pytest11`` entry point names.
 
@@ -227,7 +248,7 @@ def entry_point_path(str_value: str) -> pathlib.Path | None:
 		modules), the single ``.py`` file when it is a submodule, ``None`` when not found.
 	"""
 	list_parts = str_value.split(":")[0].split(".")
-	cls_spec = importlib.util.find_spec(list_parts[0])
+	cls_spec = find_module_spec(list_parts[0])
 	if cls_spec is None:
 		return None
 	if len(list_parts) == 1:
@@ -258,7 +279,7 @@ def pytest_fixture_registry() -> tuple:
 	"""
 	list_names = []
 	list_dirs = []
-	cls_spec = importlib.util.find_spec("_pytest")
+	cls_spec = find_module_spec("_pytest")
 	if cls_spec and cls_spec.submodule_search_locations:
 		list_dirs.extend(pathlib.Path(str_loc) for str_loc in cls_spec.submodule_search_locations)
 	for cls_entry in importlib.metadata.entry_points(group=STR_PYTEST_PLUGIN_GROUP):
@@ -285,14 +306,16 @@ def import_bindings(cls_node: ast.AST) -> list:
 	-------
 	list of tuple
 		``(lineno, name, (module, attribute))`` per alias; ``attribute`` is ``""`` for
-		``import a.b as x``. Relative imports are first-party and bind nothing resolvable.
+		``import a.b as x``. A relative import binds its aliases with origin ``None``: first-party,
+			never resolved, but it still shadows an earlier third-party alias of the same name.
 	"""
-	if isinstance(cls_node, ast.ImportFrom) and cls_node.module and cls_node.level == 0:
+	if isinstance(cls_node, ast.ImportFrom):
+		bool_absolute = bool(cls_node.module) and cls_node.level == 0
 		return [
 			(
 				cls_node.lineno,
 				cls_alias.asname or cls_alias.name,
-				(cls_node.module, cls_alias.name),
+				(cls_node.module, cls_alias.name) if bool_absolute else None,
 			)
 			for cls_alias in cls_node.names
 		]
@@ -639,10 +662,10 @@ def under_tests(path_file: pathlib.Path) -> bool:
 	Returns
 	-------
 	bool
-		True when ``tests`` is a component of the repo-relative path, so a checkout that merely
-		lives below some directory named ``tests`` does not make ``src/`` test code.
+		True when ``tests`` is the FIRST component of the repo-relative path, so neither a checkout
+		below some directory named ``tests`` nor a nested ``src/.../tests/`` makes code test code.
 	"""
-	return "tests" in pathlib.Path(show(path_file)).parts
+	return pathlib.Path(show(path_file)).parts[:1] == ("tests",)
 
 
 def is_pytest_hook(
@@ -830,7 +853,7 @@ def is_exempt(
 	)
 
 
-def opt_out_lines(str_src: str) -> tuple:
+def opt_out_lines(str_src: str) -> frozenset:
 	"""Return the line numbers carrying a ``# prefix-ok: <reason>`` comment.
 
 	Read from comment tokens, so the same text inside a string literal opts nothing out.
@@ -842,10 +865,10 @@ def opt_out_lines(str_src: str) -> tuple:
 
 	Returns
 	-------
-	tuple of int
+	frozenset of int
 		1-based line numbers.
 	"""
-	return tuple(
+	return frozenset(
 		cls_token.start[0]
 		for cls_token in tokenize.generate_tokens(io.StringIO(str_src).readline)
 		if cls_token.type == tokenize.COMMENT and RE_OPT_OUT.search(cls_token.string)
@@ -872,11 +895,11 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 	try:
 		str_src = path_file.read_text(encoding="utf-8")
 		cls_tree = ast.parse(str_src, filename=str(path_file))
+		tuple_opt_out_lines = opt_out_lines(str_src)
 	except OSError:
 		return [(0, "<unreadable>", "module", "io")]
-	except (SyntaxError, UnicodeDecodeError, ValueError):
+	except (SyntaxError, UnicodeDecodeError, ValueError, RecursionError, tokenize.TokenError):
 		return [(0, "<unparsable>", "module", "syntax")]
-	tuple_opt_out_lines = opt_out_lines(str_src)
 	list_found = []
 	for str_name, int_line, str_source, cls_node, dict_parents in binding_sites(cls_tree):
 		if has_prefix(str_name, tuple_prefixes):
@@ -1070,8 +1093,8 @@ def print_mismatches(list_paths: list, tuple_prefixes: tuple) -> None:
 	print(f"{int_total} mismatch(es)")
 
 
-def reject_unknown_options(list_argv: list) -> bool:
-	"""Report any ``-`` / ``--`` option the script does not define, so a typo cannot scan.
+def unknown_options(list_argv: list) -> list:
+	"""List the ``-`` / ``--`` options the script does not define, so a typo cannot scan.
 
 	Parameters
 	----------
@@ -1080,15 +1103,12 @@ def reject_unknown_options(list_argv: list) -> bool:
 
 	Returns
 	-------
-	bool
-		True (after printing them to stderr) when at least one option is unknown.
+	list of str
+		The unknown options, empty when every option is known.
 	"""
-	list_unknown = [
+	return [
 		str_arg for str_arg in list_argv if str_arg.startswith("-") and str_arg not in TUPLE_FLAGS
 	]
-	if list_unknown:
-		print(f"unknown option(s): {' '.join(list_unknown)}", file=sys.stderr)
-	return bool(list_unknown)
 
 
 def main(list_argv: list) -> int:
@@ -1106,7 +1126,9 @@ def main(list_argv: list) -> int:
 	"""
 	bool_report = "--report" in list_argv
 	bool_mismatches = "--mismatches" in list_argv
-	if reject_unknown_options(list_argv):
+	list_unknown = unknown_options(list_argv)
+	if list_unknown:
+		print(f"unknown option(s): {' '.join(list_unknown)}", file=sys.stderr)
 		return 2
 	list_files = [str_arg for str_arg in list_argv if not str_arg.startswith("-")]
 	tuple_prefixes = table_prefixes()
@@ -1130,7 +1152,7 @@ def main(list_argv: list) -> int:
 	if int_total:
 		print(f"\n{int_total} unprefixed name(s). Prefixes come from .claude/CLAUDE.md.")
 		return 1
-	print(f"✅ type prefixes OK ({len(list_paths)} file(s) checked)")
+	print(f"type prefixes OK ({len(list_paths)} file(s) checked)")
 	return 0
 
 
