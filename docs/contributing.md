@@ -2,7 +2,7 @@
 
 Tudo o que você precisa para desenvolver, testar e lançar esta biblioteca.
 
-> **Veja também:** [Uso](usage.md) · [Referência da API](api/reference.md) · o `CONTRIBUTING.md` na raiz do
+> **Veja também:** [Uso](usage.md) · [Referência da API](api/index.md) · o `CONTRIBUTING.md` na raiz do
 > repositório contém a política autoritativa de branch/PR e de mensagem de commit.
 
 ---

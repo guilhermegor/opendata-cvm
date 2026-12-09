@@ -110,8 +110,7 @@ Os **valores mobiliários negociados e detidos** (`CIA_ABERTA/DOC/VLMO`,
 
 ##### `__init__(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)`
 
-`date_ref` é qualquer dia do **ano**. Os dois readers baixam o **mesmo** arquivo, então um
-`path_raw` escrito por um serve o outro.
+`date_ref` é qualquer dia do **ano**. Os dois readers baixam o **mesmo** arquivo. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -166,8 +165,7 @@ membros**, particionado por ano: o índice + 9 tabelas de detalhe. Página compl
 
 ##### `__init__(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)`
 
-`date_ref` é qualquer dia do **ano**. Os 10 readers baixam o **mesmo** arquivo, então um `path_raw`
-escrito por um serve os outros.
+`date_ref` é qualquer dia do **ano**. Os 10 readers baixam o **mesmo** arquivo. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 

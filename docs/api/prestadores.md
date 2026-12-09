@@ -20,7 +20,7 @@ fixa, sem `date_ref`. Inaugura o *portal root* `auditor/` e a **Wave 3** do #41.
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_auditor.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_auditor.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -51,7 +51,7 @@ Página completa em [Cadastro de Agentes Fiduciários](../ingestion/agente_fiduc
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_agente_fiduc.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_agente_fiduc.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -84,7 +84,7 @@ O cadastro dos **agentes autônomos de investimento** (`AGENTE_AUTON/CAD`, `cad_
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_agente_auton.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_agente_auton.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -118,7 +118,7 @@ O cadastro dos **representantes de investidores não residentes** (`INVNR/CAD`,
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_invnr_repres.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_invnr_repres.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -154,7 +154,7 @@ responsáveis, ambos chaveados pelo `CNPJ` do intermediário:
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_intermed.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_intermed.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -192,7 +192,7 @@ URL fixa, sem `date_ref`. Inaugura o *portal root* `adm_cart/` e é o **primeiro
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os cinco
-readers baixam o mesmo `cad_adm_cart.zip`, então um `path_raw` de qualquer um serve os outros.
+readers baixam o mesmo `cad_adm_cart.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -231,7 +231,7 @@ completa em [Cadastro de Consultores de Valores Mobiliários](../ingestion/consu
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os cinco
-readers baixam o mesmo `cad_consultor_vlmob.zip`, então um `path_raw` de qualquer um serve os outros.
+readers baixam o mesmo `cad_consultor_vlmob.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 

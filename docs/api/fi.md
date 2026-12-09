@@ -408,7 +408,7 @@ hierarquia `fundo → classe → subclasse`. É onde estão os fundos **vivos** 
 ##### `RegistroFundoReader(path_raw=None, retry_policy=None, cls_logger=None)` (idem para Classe e Subclasse)
 
 Como o `CadastroFiReader`, **sem `date_ref`** (retrato do estado atual). Os três baixam o **mesmo**
-ZIP, então um `path_raw` gravado por qualquer um serve aos outros.
+ZIP. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
@@ -435,7 +435,14 @@ from opendata_cvm.ingestion.fi import RegistroClasseReader, RegistroFundoReader
 
 fundos = RegistroFundoReader().read()
 classes = RegistroClasseReader().read()
-fc = classes.merge(fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"))
+# 1.121 chaves de fundo se repetem: escolha uma linha por fundo (aqui, o registro mais recente)
+# antes do join, ou o `validate` levanta em vez de duplicar classes em silêncio.
+fundos = fundos.sort_values("Data_Registro", na_position="first").drop_duplicates(
+    "ID_Registro_Fundo", keep="last"
+)
+fc = classes.merge(
+    fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"), validate="many_to_one"
+)
 ```
 
 #### `CadastroFiHist*Reader` (19 readers)
@@ -452,7 +459,7 @@ Todos têm a mesma assinatura, sem `date_ref` (retrato do estado atual), e baixa
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 19 CSVs. Um `path_raw` de qualquer reader serve aos outros. |
+| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 19 CSVs. Cada `read()` baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo `path_raw`. |
 | `retry_policy` | `RetryPolicy \| None` | Agenda de retry/backoff do download. Se `None`, usa o `_RETRY_POLICY` do próprio reader (padrão paciente: 5 tentativas). **Ajustável por reader.** |
 | `cls_logger` | `LogEmitter \| None` | Emissor de log injetável. |
 

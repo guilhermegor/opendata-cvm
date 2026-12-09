@@ -22,7 +22,7 @@ ZIP mensal:
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `date_ref` | `datetime.date \| None` | Qualquer dia do mês de referência seleciona o dump `AAAAMM`. Padrão: hoje. |
-| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 18 CSVs. Um `path_raw` de qualquer reader serve aos outros. |
+| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 18 CSVs. Cada `read()` baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo `path_raw`. |
 | `retry_policy` | `RetryPolicy \| None` | Agenda de retry/backoff do download. Se `None`, usa o `_RETRY_POLICY` do próprio reader (padrão paciente: 5 tentativas). **Ajustável por tabela** — veja a página. |
 | `cls_logger` | `LogEmitter \| None` | Emissor de log injetável. |
 
@@ -59,7 +59,7 @@ são ignorados); filtre `Data_Referencia` no frame para um único mês.
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `date_ref` | `datetime.date \| None` | Qualquer dia do **ano** de referência — só o ano é lido. Padrão: hoje. O ano corrente é parcial por definição. |
-| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 3 CSVs. Um `path_raw` de qualquer reader serve aos outros. |
+| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 3 CSVs. Cada `read()` baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo `path_raw`. |
 | `retry_policy` | `RetryPolicy \| None` | Agenda de retry/backoff do download. Se `None`, usa o `_RETRY_POLICY` do próprio reader (padrão paciente: 5 tentativas). **Ajustável por reader.** |
 | `cls_logger` | `LogEmitter \| None` | Emissor de log injetável. |
 
@@ -129,7 +129,7 @@ como CNPJ.
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `date_ref` | `datetime.date \| None` | Qualquer dia do **ano** de referência — só o ano é lido. Padrão: hoje. |
-| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 16 CSVs. Um `path_raw` de qualquer reader serve aos outros. |
+| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 16 CSVs. Cada `read()` baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo `path_raw`. |
 | `retry_policy` | `RetryPolicy \| None` | Agenda de retry/backoff do download. Se `None`, usa o `_RETRY_POLICY` do próprio reader (padrão paciente: 5 tentativas). |
 | `cls_logger` | `LogEmitter \| None` | Emissor de log injetável. |
 
@@ -166,7 +166,7 @@ validado como CNPJ.
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `date_ref` | `datetime.date \| None` | Qualquer dia do **ano** de referência — só o ano é lido. Padrão: hoje. |
-| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 12 CSVs. Um `path_raw` de qualquer reader serve aos outros. |
+| `path_raw` | `pathlib.Path \| None` | Diretório onde **persistir** o ZIP e os 12 CSVs. Cada `read()` baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo `path_raw`. |
 | `retry_policy` | `RetryPolicy \| None` | Agenda de retry/backoff do download. Se `None`, usa o `_RETRY_POLICY` do próprio reader (padrão paciente: 5 tentativas). |
 | `cls_logger` | `LogEmitter \| None` | Emissor de log injetável. |
 

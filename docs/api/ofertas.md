@@ -24,7 +24,7 @@ em [Cadastro de Coordenadores de Oferta](../ingestion/coord_oferta.md).
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `cad_coord_oferta.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `cad_coord_oferta.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -60,7 +60,7 @@ Wave 4 do #41). Página completa em
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os três
-readers baixam o mesmo `cad_crowdfunding.zip`, então um `path_raw` de qualquer um serve os outros.
+readers baixam o mesmo `cad_crowdfunding.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
@@ -96,7 +96,7 @@ O registro das **ofertas de distribuição de valores mobiliários** (`OFERTA/DI
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `oferta_distribuicao.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `oferta_distribuicao.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 

@@ -106,7 +106,7 @@ Os **processos administrativos sancionadores** da CVM e seus acusados (`PROCESSO
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
 **Sem `date_ref`** — retrato do estado atual numa URL fixa que a CVM sobrescreve no lugar. Os dois
-readers baixam o mesmo `processo_sancionador.zip`, então um `path_raw` de qualquer um serve o outro.
+readers baixam o mesmo `processo_sancionador.zip`. Cada `read()` baixa o ZIP de novo e o grava por cima em `path_raw`; um reader não reaproveita o arquivo salvo por outro.
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
