@@ -6,7 +6,7 @@ docstring lists this as explicitly out of its scope, with its own false-positive
 
 **The failure mode**: a masked CPF/CNPJ literal (``"123.456.789-01"``) compared against a
 ``cpf``/``cnpj`` column matches **zero rows and raises nothing** — not an error, an empty
-result that reads as "no such customer". ``filings_cvm._internal.utils.br_identifiers`` ships
+result that reads as "no such customer". ``opendata_cvm._internal.utils.br_identifiers`` ships
 ``unmask_cpf``/``unmask_cnpj`` for exactly this; the gate catches the case where a masked
 literal reaches a comparison without going through them.
 
