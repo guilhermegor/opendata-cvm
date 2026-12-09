@@ -7,8 +7,7 @@ useDefault = true
 description = "narrow, reasoned entries only"
 
 paths = [
-  '''\.gitleaks\.toml''',
-  '''poetry\.lock''',
+  '''(^|/)\.gitleaks\.toml$''',
 ]
 
 stopwords = [
