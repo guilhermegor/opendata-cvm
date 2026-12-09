@@ -1,8 +1,10 @@
 # Security Policy
 
+> Para reportar uma vulnerabilidade, use o relato privado do GitHub: aba **Security** do repositório, **Report a vulnerability**. Não abra uma issue pública. O restante desta política está em inglês de propósito.
+
 ## Supported versions
 
-`filings-cvm` is published on [PyPI](https://pypi.org/project/filings-cvm/) and is still in
+`opendata-cvm` is published on [PyPI](https://pypi.org/project/opendata-cvm/) and is still in
 the `0.x` series, where **only the newest release receives fixes**. Always upgrade to the
 latest release before reporting — a fix will not be backported to an older `0.x` line.
 
@@ -18,7 +20,7 @@ problem before a fix exists.
 
 Instead, use **GitHub's private vulnerability reporting** for this repository:
 
-1. Go to the [**Security** tab](https://github.com/guilhermegor/filings-cvm/security).
+1. Go to the [**Security** tab](https://github.com/guilhermegor/opendata-cvm/security).
 2. Click **Report a vulnerability** (this opens a private GitHub Security Advisory visible only
    to you and the maintainers).
 3. Describe the issue, the affected version, and a reproduction if you have one.
@@ -45,7 +47,7 @@ contractual. Please allow a reasonable window before any public disclosure.
 ## Scope
 
 This is a **read-only ingestion / file-standard library**: it downloads and parses public CVM
-open-data artifacts (`.zip`/`.csv`/`.xlsx`) and serialises submission XML. Security-relevant
+open-data artifacts (`.zip`/`.csv`/`.xlsx`). Security-relevant
 issues therefore include:
 
 - **In scope** — parser-level flaws reachable from an untrusted CVM artifact: zip-bomb /

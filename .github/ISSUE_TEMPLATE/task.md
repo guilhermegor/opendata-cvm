@@ -17,15 +17,15 @@ Machine-readable form of the rule above, read by the guard (keep it on one line)
 issue-template-guard: require "**Blocked by:**" if-label state:blocked
 -->
 
-## Objetivo
+## What / Why
 
-<O que muda, e por quê.>
+<What changes, and why.>
 
 **Blocked by:** <repo#N, repo#N, or decision: …>   ← delete this line unless labelled state:blocked
 
-## Critério de aceite
+## Acceptance criteria
 
-- <Condição verificável.>
+- <A verifiable condition.>
 
 ## File surface
 ```surface
