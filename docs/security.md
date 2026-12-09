@@ -51,9 +51,12 @@ multilinguagem ou de varredura de contêineres/IaC.
 
 ## Limitações conhecidas
 
-- **Fatia Python 3.10 não é auditada.** O lock usa versões distintas para 3.10 (`pillow 12.3.0`,
-  `filelock 4.1.0`, as últimas que o resolvedor aceita) e para 3.11+. Ambas as versões da fatia 3.10
-  têm avisos abertos, sem versão corrigida compatível; são ferramentas de dev/docs, não vão no wheel.
+- **Só uma fatia do lock é auditada.** O projeto exige Python >=3.11 e o passo roda só em 3.12;
+  pacotes com marcador de ambiente (`python_version`, `sys_platform`) fora dessa fatia não são
+  vistos. Hoje só o `numpy` aparece com duas versões no lock (uma por faixa de Python); a outra faixa
+  não é auditada.
+- **Não há execução agendada.** Uma vulnerabilidade nova contra um lock que não mudou só aparece
+  no próximo PR; até lá, os alertas do Dependabot cobrem esse intervalo.
 - **Uma nova vulnerabilidade pode falhar PRs não relacionados**, já que o passo roda em todo PR. Se
   a base de avisos ficar indisponível, o passo também falha (`--strict`). A saída é corrigir a
   versão no lock ou aceitar o aviso explicitamente.
