@@ -50,9 +50,11 @@ import functools
 import importlib
 import importlib.metadata
 import importlib.util
+import io
 import pathlib
 import re
 import sys
+import tokenize
 
 
 PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -268,28 +270,110 @@ def pytest_fixture_registry() -> tuple:
 	return tuple(dict.fromkeys([*list_names, *TUPLE_PSEUDO_FIXTURES]))
 
 
-def import_map(cls_tree: ast.Module) -> dict:
-	"""Map each imported local alias to its ``(module, attribute)`` origin.
+TUPLE_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+
+
+def import_bindings(cls_node: ast.AST) -> list:
+	"""List the aliases one import statement binds; any other node binds none here.
 
 	Parameters
 	----------
-	cls_tree : ast.Module
-		A parsed source file.
+	cls_node : ast.AST
+		Any statement or expression node.
+
+	Returns
+	-------
+	list of tuple
+		``(lineno, name, (module, attribute))`` per alias; ``attribute`` is ``""`` for
+		``import a.b as x``. Relative imports are first-party and bind nothing resolvable.
+	"""
+	if isinstance(cls_node, ast.ImportFrom) and cls_node.module and cls_node.level == 0:
+		return [
+			(
+				cls_node.lineno,
+				cls_alias.asname or cls_alias.name,
+				(cls_node.module, cls_alias.name),
+			)
+			for cls_alias in cls_node.names
+		]
+	if not isinstance(cls_node, ast.Import):
+		return []
+	return [
+		(
+			cls_node.lineno,
+			cls_alias.asname or cls_alias.name.split(".")[0],
+			(cls_alias.name if cls_alias.asname else cls_alias.name.split(".")[0], ""),
+		)
+		for cls_alias in cls_node.names
+	]
+
+
+def scope_bindings(cls_scope: ast.AST) -> list:
+	"""List the names one scope binds by import or definition, without entering nested scopes.
+
+	Parameters
+	----------
+	cls_scope : ast.AST
+		A module, function or class node.
+
+	Returns
+	-------
+	list of tuple
+		``(lineno, name, origin)`` per binding; ``origin`` is ``(module, attribute)`` for an
+		import (``attribute`` is ``""`` for ``import a.b as x``) and ``None`` for any other
+		binding, which shadows an earlier import of the same name.
+	"""
+	list_bindings = []
+	list_stack = list(ast.iter_child_nodes(cls_scope))
+	while list_stack:
+		cls_node = list_stack.pop()
+		list_bindings.extend(import_bindings(cls_node))
+		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
+			list_bindings.append((cls_node.lineno, cls_node.id, None))
+		if isinstance(cls_node, TUPLE_SCOPE_NODES):
+			if not isinstance(cls_node, ast.Lambda):
+				list_bindings.append((cls_node.lineno, cls_node.name, None))
+			continue
+		list_stack.extend(ast.iter_child_nodes(cls_node))
+	return list_bindings
+
+
+def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
+	"""Map each imported alias visible where a class statement runs to its origin.
+
+	Only the scopes enclosing the class count, innermost last so it wins, and only bindings
+	made before the class statement: an import inside an unrelated function, or one shadowed
+	by a later local definition, does not resolve the class's bases.
+
+	Parameters
+	----------
+	cls_class : ast.ClassDef
+		The class whose bases are resolved.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
 
 	Returns
 	-------
 	dict
 		``alias -> (module, attribute)``; ``attribute`` is ``""`` for ``import a.b as x``.
 	"""
+	list_scopes = []
+	cls_node = dict_parents.get(cls_class)
+	while cls_node is not None:
+		if isinstance(cls_node, (ast.Module, *TUPLE_SCOPE_NODES[:3])):
+			list_scopes.append(cls_node)
+		cls_node = dict_parents.get(cls_node)
 	dict_map = {}
-	for cls_node in ast.walk(cls_tree):
-		if isinstance(cls_node, ast.ImportFrom) and cls_node.module and cls_node.level == 0:
-			for cls_alias in cls_node.names:
-				dict_map[cls_alias.asname or cls_alias.name] = (cls_node.module, cls_alias.name)
-		elif isinstance(cls_node, ast.Import):
-			for cls_alias in cls_node.names:
-				str_bound = cls_alias.asname or cls_alias.name.split(".")[0]
-				dict_map[str_bound] = (cls_alias.name if cls_alias.asname else str_bound, "")
+	for cls_scope in reversed(list_scopes):
+		for int_line, str_name, tuple_origin in sorted(
+			scope_bindings(cls_scope), key=lambda tuple_item: tuple_item[0]
+		):
+			if int_line >= cls_class.lineno:
+				break
+			if tuple_origin is None:
+				dict_map.pop(str_name, None)
+			else:
+				dict_map[str_name] = tuple_origin
 	return dict_map
 
 
@@ -351,7 +435,7 @@ def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	cls_base : ast.expr
 		One entry of a ``ClassDef.bases``.
 	dict_imports : dict
-		The file's ``import_map``.
+		The class's ``class_imports``.
 
 	Returns
 	-------
@@ -406,7 +490,7 @@ def declares_method(cls_base_type: object, str_method: str) -> bool:
 	)
 
 
-def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_imports: dict) -> bool:
+def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_parents: dict) -> bool:
 	"""Return whether a method overrides one declared by an imported third-party base.
 
 	Parameters
@@ -415,14 +499,15 @@ def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_imports: d
 		The class holding the method.
 	str_method : str
 		The method name.
-	dict_imports : dict
-		The file's ``import_map``.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
 
 	Returns
 	-------
 	bool
 		True when any third-party base declares a method of that name.
 	"""
+	dict_imports = class_imports(cls_class, dict_parents)
 	for cls_base in cls_class.bases:
 		cls_base_type = external_base(cls_base, dict_imports)
 		if cls_base_type is not None and declares_method(cls_base_type, str_method):
@@ -441,17 +526,18 @@ def annotation_key(cls_annotation: ast.expr | None) -> str:
 	Returns
 	-------
 	str
-		The base name (``list[str]`` -> ``list``, ``X | None`` -> ``X``), or ``""`` when absent
-		or not a plain type reference.
+		The base name (``list[str]`` -> ``list``, ``X | None`` -> ``X``), or ``""`` when absent,
+		not a plain type reference, or a union of more than one distinct type (``int | str``
+		names no single expected prefix).
 	"""
 	if cls_annotation is None:
 		return ""
 	if isinstance(cls_annotation, ast.BinOp) and isinstance(cls_annotation.op, ast.BitOr):
-		for cls_side in (cls_annotation.left, cls_annotation.right):
-			str_key = annotation_key(cls_side)
-			if str_key:
-				return str_key
-		return ""
+		tuple_keys = tuple(
+			{annotation_key(cls_side) for cls_side in (cls_annotation.left, cls_annotation.right)}
+			- {"", "None"}
+		)
+		return tuple_keys[0] if len(tuple_keys) == 1 else ""
 	if isinstance(cls_annotation, ast.Subscript):
 		return annotation_key(cls_annotation.value)
 	if isinstance(cls_annotation, ast.Attribute):
@@ -639,7 +725,6 @@ def is_exempt(
 	cls_node: ast.AST,
 	dict_parents: dict,
 	path_file: pathlib.Path,
-	dict_imports: dict,
 	tuple_fixtures: tuple,
 ) -> bool:
 	"""Return whether a name is one the code does not choose.
@@ -656,8 +741,6 @@ def is_exempt(
 		Child-to-parent mapping for the tree.
 	path_file : pathlib.Path
 		The file under test.
-	dict_imports : dict
-		The file's ``import_map``.
 	tuple_fixtures : tuple of str
 		The pytest-injected fixture names.
 
@@ -684,7 +767,29 @@ def is_exempt(
 		return True
 	cls_class = dict_parents.get(cls_owner)
 	return isinstance(cls_class, ast.ClassDef) and overrides_external(
-		cls_class, cls_owner.name, dict_imports
+		cls_class, cls_owner.name, dict_parents
+	)
+
+
+def opt_out_lines(str_src: str) -> tuple:
+	"""Return the line numbers carrying a ``# prefix-ok: <reason>`` comment.
+
+	Read from comment tokens, so the same text inside a string literal opts nothing out.
+
+	Parameters
+	----------
+	str_src : str
+		A parsed file's source.
+
+	Returns
+	-------
+	tuple of int
+		1-based line numbers.
+	"""
+	return tuple(
+		cls_token.start[0]
+		for cls_token in tokenize.generate_tokens(io.StringIO(str_src).readline)
+		if cls_token.type == tokenize.COMMENT and RE_OPT_OUT.search(cls_token.string)
 	)
 
 
@@ -712,17 +817,14 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 		return [(0, "<unreadable>", "module", "io")]
 	except (SyntaxError, UnicodeDecodeError, ValueError):
 		return [(0, "<unparsable>", "module", "syntax")]
-	dict_imports = import_map(cls_tree)
-	list_lines = str_src.splitlines()
+	tuple_opt_out_lines = opt_out_lines(str_src)
 	list_found = []
 	for str_name, int_line, str_source, cls_node, dict_parents in binding_sites(cls_tree):
 		if has_prefix(str_name, tuple_prefixes):
 			continue
-		if int_line <= len(list_lines) and RE_OPT_OUT.search(list_lines[int_line - 1]):
+		if int_line in tuple_opt_out_lines:
 			continue
-		if is_exempt(
-			str_name, str_source, cls_node, dict_parents, path_file, dict_imports, tuple_fixtures
-		):
+		if is_exempt(str_name, str_source, cls_node, dict_parents, path_file, tuple_fixtures):
 			continue
 		str_kind = "function" if str_source == "param" else scope_chain(cls_node, dict_parents)[0]
 		list_found.append((int_line, str_name, str_kind, str_source))

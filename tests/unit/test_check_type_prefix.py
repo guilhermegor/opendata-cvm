@@ -431,15 +431,16 @@ def test_plain_dotted_import_maps_to_its_top_level_package() -> None:
 	"""``import a.b`` binds ``a``, so ``a.Base`` must resolve against ``a``, not ``a.b``."""
 	import ast
 
-	dict_map = cls_ctp.import_map(ast.parse("import os.path\n"))
-	assert dict_map["os"] == ("os", "")
+	list_bindings = cls_ctp.scope_bindings(ast.parse("import os.path\n"))
+	assert {tuple_item[1]: tuple_item[2] for tuple_item in list_bindings}["os"] == ("os", "")
 
 
 def test_aliased_dotted_import_keeps_the_full_module() -> None:
 	"""Control: ``import a.b as x`` binds ``x`` to ``a.b``."""
 	import ast
 
-	assert cls_ctp.import_map(ast.parse("import os.path as p\n"))["p"] == ("os.path", "")
+	list_bindings = cls_ctp.scope_bindings(ast.parse("import os.path as p\n"))
+	assert {tuple_item[1]: tuple_item[2] for tuple_item in list_bindings}["p"] == ("os.path", "")
 
 
 def test_tests_and_bin_modules_are_first_party() -> None:
@@ -508,3 +509,52 @@ def test_prefix_ok_marker_without_a_reason_does_not_exempt(tmp_path: Path) -> No
 def test_line_without_the_marker_is_still_flagged(tmp_path: Path) -> None:
 	"""Negative control: the exemption is line-scoped."""
 	assert _names(tmp_path, "def int_f(date_ref):\n\tpass\n") == ["date_ref"]
+
+
+def test_opt_out_text_inside_a_string_does_not_exempt(tmp_path: Path) -> None:
+	"""Only a real comment opts a line out; the marker inside a string literal is data."""
+	assert _names(tmp_path, 'name = "# prefix-ok: not a comment"\n') == ["name"]
+
+
+def test_import_in_an_unrelated_function_does_not_resolve_a_base(tmp_path: Path) -> None:
+	"""A base is resolved in the class's own scope, not by an import elsewhere in the file."""
+	str_src = (
+		"class Base:\n\tdef default(self, str_value):\n\t\treturn 1\n"
+		"def helper():\n\tfrom json import JSONEncoder as Base\n\treturn Base\n"
+		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == ["value"]
+
+
+def test_local_class_shadowing_an_import_is_not_third_party(tmp_path: Path) -> None:
+	"""A local definition after the import rebinds the name, so the base is first-party."""
+	str_src = (
+		"from json import JSONEncoder as Base\n"
+		"class Base:\n\tdef default(self, str_value):\n\t\treturn 1\n"
+		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == ["value"]
+
+
+def test_import_inside_the_enclosing_function_still_resolves(tmp_path: Path) -> None:
+	"""Negative control: an import in the function that defines the class is in scope."""
+	str_src = (
+		"def build():\n\tfrom json import JSONEncoder\n"
+		"\tclass E(JSONEncoder):\n\t\tdef default(self, o):\n\t\t\treturn 1\n\treturn E\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+@pytest.mark.parametrize("str_annotation", ["int | str", "str | int"])
+def test_multi_type_union_is_not_measured(tmp_path: Path, str_annotation: str) -> None:
+	"""A union of distinct types names no single prefix, whatever the member order."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text(f"def f(str_value: {str_annotation}):\n\tpass\n", encoding="utf-8")
+	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES) == []
+
+
+def test_nullable_single_type_is_still_measured(tmp_path: Path) -> None:
+	"""Negative control: ``str | None`` names one type, so ``int_x: str | None`` disagrees."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def f(int_x: str | None):\n\tpass\n", encoding="utf-8")
+	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
