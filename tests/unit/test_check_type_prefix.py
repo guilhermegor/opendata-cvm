@@ -254,6 +254,52 @@ def test_nested_helper_does_not_inherit_the_override_exemption(tmp_path: Path) -
 	assert _names(tmp_path, str_src) == ["x"]
 
 
+def test_pytest_hook_parameters_are_exempt(tmp_path: Path) -> None:
+	"""A hook's arguments are matched by name, so ``metafunc`` cannot be renamed."""
+	str_src = "def pytest_generate_tests(metafunc):\n\tpass\n"
+	assert _names(tmp_path, str_src, (), "tests/conftest.py") == []
+
+
+@pytest.mark.parametrize(
+	("str_src", "str_filename", "list_expected"),
+	[
+		("def pytest_generate_tests(metafunc):\n\tpass\n", "src/conftest.py", ["metafunc"]),
+		("def helper(config):\n\tpass\n", "tests/conftest.py", ["config"]),
+	],
+)
+def test_hook_exemption_has_negative_controls(
+	tmp_path: Path, str_src: str, str_filename: str, list_expected: list
+) -> None:
+	"""Outside ``tests/``, or in a helper that is not a ``pytest_*`` function, it is reported."""
+	assert _names(tmp_path, str_src, (), str_filename) == list_expected
+
+
+@pytest.mark.parametrize("str_name", ["model_config", "pytestmark", "pytest_plugins"])
+@pytest.mark.parametrize("str_shape", ["{name} = 1\n", "class A:\n\t{name} = 1\n"])
+def test_framework_read_names_are_exempt_at_module_and_class_scope(
+	tmp_path: Path, str_name: str, str_shape: str
+) -> None:
+	"""Names the framework reads by that exact spelling cannot take a prefix."""
+	assert _names(tmp_path, str_shape.format(name=str_name)) == []
+
+
+def test_framework_read_name_inside_a_function_is_flagged(tmp_path: Path) -> None:
+	"""Negative control: a local of that name is the code's own."""
+	assert _names(tmp_path, "def f():\n\tpytestmark = 1\n") == ["pytestmark"]
+
+
+@pytest.mark.parametrize(
+	("str_filename", "list_expected"), [("tests/t.py", []), ("src/t.py", ["monkeypatch"])]
+)
+def test_tests_directory_is_judged_from_the_repo_relative_path(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, str_filename: str, list_expected: list
+) -> None:
+	"""A checkout below a directory named ``tests`` does not turn ``src/`` into test code."""
+	path_root = tmp_path / "tests" / "proj"
+	monkeypatch.setattr(ctp, "PATH_ROOT", path_root)
+	assert _names(path_root, _STR_FIXTURE_TEST, ("monkeypatch",), str_filename) == list_expected
+
+
 def test_fixture_registry_contains_pytest_builtins() -> None:
 	"""The registry is built from the installed pytest, not a hand list."""
 	assert {"monkeypatch", "tmp_path", "capsys", "request"} <= set(ctp.pytest_fixture_registry())

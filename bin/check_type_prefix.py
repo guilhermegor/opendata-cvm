@@ -18,6 +18,10 @@ Exempt, because the code does not choose the name:
   The registry is built by parsing those packages for ``@fixture``-decorated functions, so it
   tracks the installed versions; fixtures defined in this repository are NOT exempt, because the
   repository chose those names;
+- a module- or class-level ``model_config`` / ``pytestmark`` / ``pytest_plugins``, which pydantic
+  and pytest read by that exact name;
+- every parameter of a ``pytest_*`` hook implementation under ``tests/``, which pluggy matches
+  by name;
 - a parameter of a method that directly overrides a non-dunder method declared (outside
   ``object``) by an imported third-party base class, resolved by importing the base, because
   the override must keep the parent's keyword names. Dunders such as ``__init__`` are not
@@ -53,6 +57,7 @@ STR_PYTEST_PLUGIN_GROUP = "pytest11"
 RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls", "_")
+TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
 DICT_ANNOTATION_PREFIX = {
 	"str": ("str", "json"),
 	"int": ("int",),
@@ -440,11 +445,49 @@ def is_fixture_consumer(
 	bool
 		True for ``test_*`` functions and ``@fixture`` functions inside ``tests/``.
 	"""
-	if "tests" not in path_file.parts:
+	if not under_tests(path_file):
 		return False
 	return cls_func.name.startswith("test_") or any(
 		is_fixture_decorator(cls_dec) for cls_dec in cls_func.decorator_list
 	)
+
+
+def under_tests(path_file: pathlib.Path) -> bool:
+	"""Return whether a file sits under the repository's ``tests`` directory.
+
+	Parameters
+	----------
+	path_file : pathlib.Path
+		A file path.
+
+	Returns
+	-------
+	bool
+		True when ``tests`` is a component of the repo-relative path, so a checkout that merely
+		lives below some directory named ``tests`` does not make ``src/`` test code.
+	"""
+	return "tests" in pathlib.Path(show(path_file)).parts
+
+
+def is_pytest_hook(
+	cls_func: ast.FunctionDef | ast.AsyncFunctionDef, path_file: pathlib.Path
+) -> bool:
+	"""Return whether a function is a pytest hook implementation, matched by name by pluggy.
+
+	Parameters
+	----------
+	cls_func : ast.FunctionDef or ast.AsyncFunctionDef
+		The function owning a parameter.
+	path_file : pathlib.Path
+		The file holding it.
+
+	Returns
+	-------
+	bool
+		True for a ``pytest_*`` function under ``tests/``: its argument names are the hook
+		specification's, and renaming one raises ``PluginValidationError``.
+	"""
+	return cls_func.name.startswith("pytest_") and under_tests(path_file)
 
 
 def binding_sites(cls_tree: ast.Module) -> list:
@@ -532,11 +575,18 @@ def is_exempt(
 	"""
 	if str_name in TUPLE_RECEIVERS or (str_name.startswith("__") and str_name.endswith("__")):
 		return True
+	if str_source == "assign":
+		return (
+			str_name in TUPLE_FRAMEWORK_NAMES
+			and scope_chain(cls_node, dict_parents)[0] != "function"
+		)
 	if str_source != "param":
 		return False
 	cls_owner = owner_function(cls_node, dict_parents)
 	if not isinstance(cls_owner, ast.FunctionDef | ast.AsyncFunctionDef):
 		return False
+	if is_pytest_hook(cls_owner, path_file):
+		return True
 	if str_name in tuple_fixtures and is_fixture_consumer(cls_owner, path_file):
 		return True
 	cls_class = dict_parents.get(cls_owner)
