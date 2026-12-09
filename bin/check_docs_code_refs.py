@@ -239,7 +239,7 @@ def _flatten_blocks(list_body: list[ast.stmt]) -> list[ast.stmt]:
         elif isinstance(cls_node, ast.Try):
             list_flat += _flatten_blocks(
                 cls_node.body
-                + [s for h in cls_node.handlers for s in h.body]
+                + [cls_stmt for cls_handler in cls_node.handlers for cls_stmt in cls_handler.body]
                 + cls_node.orelse
                 + cls_node.finalbody
             )
@@ -324,7 +324,7 @@ def parse_names(str_names: str) -> list[str]:
         str_clean = str_clean[:-1]
     list_names = []
     for str_part in str_clean.split(","):
-        str_name = str_part.strip().split(" as ")[0].strip()
+        str_name = re.split(r"\s+as\s+", str_part.strip(), maxsplit=1)[0].strip()
         if str_name and str_name != "*":
             list_names.append(str_name)
     return list_names
@@ -567,6 +567,9 @@ def main(list_argv: list) -> int:
             print("FAIL: --root needs a directory")
             return 1
         PATH_ROOT = pathlib.Path(list_argv[1]).resolve()
+        if not PATH_ROOT.is_dir():
+            print(f"FAIL: --root {list_argv[1]} is not a directory")
+            return 1
 
     list_docs = doc_files(PATH_ROOT)
     if not list_docs:

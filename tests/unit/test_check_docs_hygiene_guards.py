@@ -62,6 +62,17 @@ def test_docs_code_refs_honours_the_escape_hatch(tmp_path: Path) -> None:
 	assert refs.main(["--root", str(path_root)]) == 0
 
 
+def test_docs_code_refs_splits_an_alias_on_any_whitespace(tmp_path: Path) -> None:
+	"""A tab-separated ``as`` alias must resolve to the imported name, not fail as one name."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import thing\tas\talias\n```\n")
+	assert refs.main(["--root", str(path_root)]) == 0
+
+
+def test_docs_code_refs_rejects_a_root_that_is_not_a_directory(tmp_path: Path) -> None:
+	"""A mistyped ``--root`` fails closed instead of reporting that there are no docs."""
+	assert refs.main(["--root", str(tmp_path / "missing")]) == 1
+
+
 def _docs_tree(tmp_path: Path, list_nav: list[str], list_pages: list[str]) -> Path:
 	"""Build a docs tree whose nav lists ``list_nav`` and whose disk holds ``list_pages``."""
 	(tmp_path / "docs").mkdir()
