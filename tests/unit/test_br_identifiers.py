@@ -40,13 +40,15 @@ def test_mask_cnpj_bare_value_returns_punctuated() -> None:
 	assert mask_cnpj("11222333000181") == "11.222.333/0001-81"
 
 
-def test_mask_cnpj_invalid_length_passes_through_unmasked() -> None:
-	"""An alphanumeric value that cannot reach 14 chars passes through unmasked.
+def test_mask_cnpj_invalid_length_returns_normalized_value() -> None:
+	"""A value whose normalized length is not 14 comes back normalized, unmasked.
 
-	A short *numeric* value is left-zero-padded to 14 by ``unmask_cnpj`` and then
-	masked, so the pass-through branch only triggers for non-14 alphanumeric input.
+	``unmask_cnpj`` strips punctuation and upper-cases; only a short *numeric*
+	value is zero-padded to 14. Anything else not 14 long after that (short
+	alphanumeric, overlong numeric, blank) skips the mask and returns the
+	normalized value, not the original input.
 	"""
-	assert mask_cnpj("12ABC") == "12ABC"
+	assert mask_cnpj("12.aBc") == "12ABC"
 
 
 def test_is_valid_cnpj_legacy_numeric_true() -> None:
@@ -70,8 +72,8 @@ def test_is_valid_cnpj_all_zeros_false() -> None:
 
 
 def test_is_valid_cnpj_wrong_length_false() -> None:
-	"""A CNPJ of the wrong length is rejected."""
-	assert is_valid_cnpj("112223330001") is False
+	"""A CNPJ still 15 long after normalization is rejected, not truncated."""
+	assert is_valid_cnpj("112223330001810") is False
 
 
 def test_unmask_cpf_masked_value_returns_bare_digits() -> None:
