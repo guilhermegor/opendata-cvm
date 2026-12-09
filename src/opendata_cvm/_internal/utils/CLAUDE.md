@@ -49,8 +49,7 @@ def do_work(..., cls_logger: LogEmitter | None = None) -> None:
   alternative emitter structurally conformant so swapping backends never touches the seam.
 
 Apply the same shape to any new helper that logs. If you opted `logs.py` in, wrap it in a
-`LogEmitter` subclass at the call site — do not re-introduce a module-level `from ... .logs
-import log_message`.
+`LogEmitter` subclass at the call site.
 
 ## Deliberate deviations from the BlueprintX template (reconciled in #370)
 
