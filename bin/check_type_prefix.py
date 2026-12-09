@@ -18,9 +18,10 @@ Exempt, because the code does not choose the name:
   The registry is built by parsing those packages for ``@fixture``-decorated functions, so it
   tracks the installed versions; fixtures defined in this repository are NOT exempt, because the
   repository chose those names;
-- a parameter of a method that overrides one declared by an imported third-party base class
-  (resolved by importing the base and testing ``hasattr``), because the override must keep the
-  parent's keyword names.
+- a parameter of a method that directly overrides a non-dunder method declared (outside
+  ``object``) by an imported third-party base class, resolved by importing the base, because
+  the override must keep the parent's keyword names. Dunders such as ``__init__`` are not
+  exempt: their parameters are the subclass's own choice.
 
 Prefix-vs-annotation mismatches (``int_x: str``) are measured by ``--mismatches`` and are not
 part of the blocking check: the annotation only names a type for the unambiguous builtin and
@@ -35,6 +36,7 @@ Usage::
 
 import ast
 import collections
+import functools
 import importlib
 import importlib.metadata
 import importlib.util
@@ -224,6 +226,55 @@ def import_map(cls_tree: ast.Module) -> dict:
 	return dict_map
 
 
+@functools.cache
+def local_packages(path_root: pathlib.Path) -> tuple:
+	"""Name the first-party packages, i.e. the directories under ``src/`` with an ``__init__``.
+
+	Parameters
+	----------
+	path_root : pathlib.Path
+		The repository root.
+
+	Returns
+	-------
+	tuple of str
+		Package names, empty when there is no ``src/``.
+	"""
+	path_src = path_root / "src"
+	if not path_src.is_dir():
+		return ()
+	return tuple(
+		sorted(
+			path_pkg.name
+			for path_pkg in path_src.iterdir()
+			if (path_pkg / "__init__.py").is_file()
+		)
+	)
+
+
+def import_origin(str_module: str, str_attr: str) -> object:
+	"""Import what ``from str_module import str_attr`` binds: a re-exported name or a submodule.
+
+	Parameters
+	----------
+	str_module : str
+		The dotted module.
+	str_attr : str
+		The imported name, ``""`` for a plain ``import str_module``.
+
+	Returns
+	-------
+	object
+		The module, the attribute, or the submodule ``str_module.str_attr``.
+	"""
+	cls_module = importlib.import_module(str_module)
+	if not str_attr:
+		return cls_module
+	if hasattr(cls_module, str_attr):
+		return getattr(cls_module, str_attr)
+	return importlib.import_module(f"{str_module}.{str_attr}")
+
+
 def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	"""Import and return a third-party base class, or ``None`` when it is local or unresolvable.
 
@@ -239,24 +290,52 @@ def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	object
 		The imported class, or ``None`` for local bases and for imports that fail.
 	"""
+	str_member = ""
 	if isinstance(cls_base, ast.Name):
 		tuple_origin = dict_imports.get(cls_base.id)
 		if not tuple_origin or not tuple_origin[1]:
 			return None
-		str_module, str_attr = tuple_origin
 	elif isinstance(cls_base, ast.Attribute) and isinstance(cls_base.value, ast.Name):
 		tuple_origin = dict_imports.get(cls_base.value.id)
 		if not tuple_origin:
 			return None
-		str_module, str_attr = tuple_origin[0], cls_base.attr
+		str_member = cls_base.attr
 	else:
 		return None
-	if str_module.split(".")[0] == "filings_cvm":
+	str_module, str_attr = tuple_origin
+	if str_module.split(".")[0] in local_packages(PATH_ROOT):
 		return None
 	try:
-		return getattr(importlib.import_module(str_module), str_attr, None)
+		cls_origin = import_origin(str_module, str_attr)
+		return getattr(cls_origin, str_member, None) if str_member else cls_origin
 	except Exception:  # noqa: BLE001
 		return None
+
+
+def declares_method(cls_base_type: object, str_method: str) -> bool:
+	"""Return whether a method name is declared by a base class or its ancestors, ``object`` apart.
+
+	Parameters
+	----------
+	cls_base_type : object
+		The imported base.
+	str_method : str
+		The method name.
+
+	Returns
+	-------
+	bool
+		False for dunders (a constructor's or operator's parameters are the subclass's own
+		choice) and for names only ``object`` provides; True when some other class in the
+		MRO defines the name in its own body.
+	"""
+	if str_method.startswith("__") and str_method.endswith("__"):
+		return False
+	return any(
+		str_method in vars(cls_mro)
+		for cls_mro in getattr(cls_base_type, "__mro__", ())
+		if cls_mro is not object
+	)
 
 
 def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_imports: dict) -> bool:
@@ -274,11 +353,11 @@ def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_imports: d
 	Returns
 	-------
 	bool
-		True when any third-party base exposes an attribute of that name.
+		True when any third-party base declares a method of that name.
 	"""
 	for cls_base in cls_class.bases:
 		cls_base_type = external_base(cls_base, dict_imports)
-		if cls_base_type is not None and hasattr(cls_base_type, str_method):
+		if cls_base_type is not None and declares_method(cls_base_type, str_method):
 			return True
 	return False
 
@@ -460,8 +539,10 @@ def is_exempt(
 		return False
 	if str_name in tuple_fixtures and is_fixture_consumer(cls_owner, path_file):
 		return True
-	_, _, cls_class = scope_chain(cls_owner, dict_parents)
-	return cls_class is not None and overrides_external(cls_class, cls_owner.name, dict_imports)
+	cls_class = dict_parents.get(cls_owner)
+	return isinstance(cls_class, ast.ClassDef) and overrides_external(
+		cls_class, cls_owner.name, dict_imports
+	)
 
 
 def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures: tuple) -> list:
@@ -577,11 +658,11 @@ def area_of(path_file: pathlib.Path) -> str:
 	Returns
 	-------
 	str
-		``src/filings_cvm/ingestion/<root>``, ``src/filings_cvm/<section>``, ``tests/<kind>``
-		or ``bin``.
+		``src/<package>/ingestion/<root>``, ``src/<package>/<section>``, ``tests/<kind>`` or
+		``bin``; ``<package>`` is whatever the file's repository ships under ``src/``.
 	"""
 	tuple_parts = pathlib.Path(show(path_file)).parts
-	if tuple_parts[:3] == ("src", "filings_cvm", "ingestion") and len(tuple_parts) > 4:
+	if tuple_parts[0] == "src" and tuple_parts[2:3] == ("ingestion",) and len(tuple_parts) > 4:
 		return "/".join(tuple_parts[:4])
 	if tuple_parts[0] == "src":
 		return "/".join(tuple_parts[:3])

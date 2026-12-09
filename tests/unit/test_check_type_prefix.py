@@ -195,13 +195,63 @@ def test_new_method_on_third_party_subclass_is_flagged(tmp_path: Path) -> None:
 	assert _names(tmp_path, str_src) == ["o"]
 
 
-def test_local_base_override_is_flagged(tmp_path: Path) -> None:
-	"""Negative control: an override of a repository class keeps the repository's naming rule."""
+def test_local_base_override_is_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Negative control: an override of a first-party class keeps the repository's naming rule.
+
+	The first-party package is whatever lives under ``src/`` of the checked repository, not a
+	hard-coded name, so the fake repository here is enough to make ``localpkg_411`` local.
+	"""
+	path_pkg = tmp_path / "src" / "localpkg_411"
+	path_pkg.mkdir(parents=True)
+	(path_pkg / "__init__.py").write_text(
+		"class Base:\n\tdef default(self, o):\n\t\treturn 1\n", encoding="utf-8"
+	)
+	monkeypatch.setattr(ctp, "PATH_ROOT", tmp_path)
+	monkeypatch.syspath_prepend(str(tmp_path / "src"))
 	str_src = (
-		"from filings_cvm import RetryPolicy\n"
-		"class E(RetryPolicy):\n\tdef default(self, o):\n\t\treturn 1\n"
+		"from localpkg_411 import Base\nclass E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
 	)
 	assert _names(tmp_path, str_src) == ["o"]
+
+
+def test_report_area_follows_the_shipped_package_name() -> None:
+	"""The ingestion bucket is keyed on the package under ``src/``, not a hard-coded name."""
+	path_file = ctp.PATH_ROOT / "src" / "any_pkg" / "ingestion" / "fi" / "doc" / "x.py"
+	assert ctp.area_of(path_file) == "src/any_pkg/ingestion/fi"
+
+
+def test_init_of_a_third_party_subclass_is_flagged(tmp_path: Path) -> None:
+	"""A dunder is never exempt: ``__init__`` parameters are the subclass's own choice."""
+	str_src = "from abc import ABC\nclass E(ABC):\n\tdef __init__(self, path):\n\t\tpass\n"
+	assert _names(tmp_path, str_src) == ["path"]
+
+
+def test_init_of_a_class_defining_init_upstream_is_flagged(tmp_path: Path) -> None:
+	"""Even when the base itself declares ``__init__``, the subclass's own parameters count."""
+	str_src = (
+		"from json import JSONEncoder\n"
+		"class E(JSONEncoder):\n\tdef __init__(self, path):\n\t\tpass\n"
+	)
+	assert _names(tmp_path, str_src) == ["path"]
+
+
+def test_override_through_a_submodule_import_is_exempt(tmp_path: Path) -> None:
+	"""``from pkg import mod`` + ``mod.Base`` resolves ``pkg.mod``, not ``pkg.Base``."""
+	str_src = (
+		"from xml.etree import ElementTree\n"
+		"class P(ElementTree.XMLParser):\n\tdef feed(self, data):\n\t\tpass\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_nested_helper_does_not_inherit_the_override_exemption(tmp_path: Path) -> None:
+	"""Only the method itself overrides; a same-named helper nested in it does not."""
+	str_src = (
+		"from json import JSONEncoder\n"
+		"class E(JSONEncoder):\n\tdef default(self, o):\n\t\tdef default(x):\n\t\t\treturn x\n"
+		"\t\treturn default(o)\n"
+	)
+	assert _names(tmp_path, str_src) == ["x"]
 
 
 def test_fixture_registry_contains_pytest_builtins() -> None:
