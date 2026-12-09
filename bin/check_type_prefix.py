@@ -57,6 +57,7 @@ STR_PYTEST_PLUGIN_GROUP = "pytest11"
 RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls", "_")
+TUPLE_FLAGS = ("--report", "--mismatches")
 TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
 DICT_ANNOTATION_PREFIX = {
 	"str": ("str", "json"),
@@ -133,7 +134,30 @@ def has_prefix(str_name: str, tuple_prefixes: tuple) -> bool:
 	return any(str_stripped.startswith(f"{str_prefix}_") for str_prefix in tuple_prefixes)
 
 
-def fixture_names_in(path_dir: pathlib.Path) -> set:
+def fixture_public_name(cls_func: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+	"""Return the name a fixture is requested by: its ``name=`` alias, else the function name.
+
+	Parameters
+	----------
+	cls_func : ast.FunctionDef or ast.AsyncFunctionDef
+		A function carrying a ``fixture`` decorator.
+
+	Returns
+	-------
+	str
+		The literal ``name=`` keyword of the decorator call when present, otherwise the
+		function's own name.
+	"""
+	for cls_dec in cls_func.decorator_list:
+		if not isinstance(cls_dec, ast.Call):
+			continue
+		for cls_kw in cls_dec.keywords:
+			if cls_kw.arg == "name" and isinstance(cls_kw.value, ast.Constant):
+				return str(cls_kw.value.value)
+	return cls_func.name
+
+
+def fixture_names_in(path_dir: pathlib.Path) -> list:
 	"""Collect the names of ``@fixture`` / ``@pytest.fixture`` functions under a directory.
 
 	Parameters
@@ -147,16 +171,16 @@ def fixture_names_in(path_dir: pathlib.Path) -> set:
 		Function names carrying a ``fixture`` decorator, bare, attribute or called.
 	"""
 	list_names = []
-	for path_file in path_dir.rglob("*.py"):
+	for path_file in [path_dir] if path_dir.is_file() else path_dir.rglob("*.py"):
 		try:
 			cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-		except (SyntaxError, UnicodeDecodeError):
+		except (SyntaxError, UnicodeDecodeError, ValueError):
 			continue
 		for cls_node in ast.walk(cls_tree):
 			if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
 				is_fixture_decorator(cls_dec) for cls_dec in cls_node.decorator_list
 			):
-				list_names.append(cls_node.name)
+				list_names.append(fixture_public_name(cls_node))
 	return list_names
 
 
@@ -202,6 +226,8 @@ def pytest_fixture_registry() -> tuple:
 			list_dirs.extend(
 				pathlib.Path(str_loc) for str_loc in cls_plugin_spec.submodule_search_locations
 			)
+		elif cls_plugin_spec and (cls_plugin_spec.origin or "").endswith(".py"):
+			list_dirs.append(pathlib.Path(cls_plugin_spec.origin))
 	for path_dir in list_dirs:
 		list_names.extend(fixture_names_in(path_dir))
 	return tuple(dict.fromkeys([*list_names, *TUPLE_PSEUDO_FIXTURES]))
@@ -490,6 +516,28 @@ def is_pytest_hook(
 	return cls_func.name.startswith("pytest_") and under_tests(path_file)
 
 
+def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
+	"""Label a stored name by the statement that binds it, looking through tuple unpacking.
+
+	Parameters
+	----------
+	cls_name : ast.Name
+		A ``Store`` name.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	str
+		``loop``, ``comp``, ``with`` or ``assign``.
+	"""
+	dict_source = {ast.For: "loop", ast.comprehension: "comp", ast.withitem: "with"}
+	cls_parent = dict_parents.get(cls_name)
+	while isinstance(cls_parent, ast.Tuple | ast.List | ast.Starred):
+		cls_parent = dict_parents.get(cls_parent)
+	return dict_source.get(type(cls_parent), "assign")
+
+
 def binding_sites(cls_tree: ast.Module) -> list:
 	"""List every name the source binds, with its line and node context.
 
@@ -501,24 +549,27 @@ def binding_sites(cls_tree: ast.Module) -> list:
 	Returns
 	-------
 	list of tuple
-		``(name, lineno, source, node)`` where ``source`` is ``param``, ``assign``, ``loop``,
-		``comp``, ``with`` or ``except``.
+		``(name, lineno, source, node, dict_parents)``; ``source`` is ``param``, ``assign``,
+		``loop``, ``comp``, ``with``, ``except`` or ``match``.
 	"""
 	dict_parents = {
 		cls_child: cls_parent
 		for cls_parent in ast.walk(cls_tree)
 		for cls_child in ast.iter_child_nodes(cls_parent)
 	}
-	dict_source = {ast.For: "loop", ast.comprehension: "comp", ast.withitem: "with"}
 	list_sites = []
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
-			str_source = dict_source.get(type(dict_parents.get(cls_node)), "assign")
+			str_source = binding_kind(cls_node, dict_parents)
 			list_sites.append((cls_node.id, cls_node.lineno, str_source, cls_node))
 		elif isinstance(cls_node, ast.arg):
 			list_sites.append((cls_node.arg, cls_node.lineno, "param", cls_node))
 		elif isinstance(cls_node, ast.ExceptHandler) and cls_node.name:
 			list_sites.append((cls_node.name, cls_node.lineno, "except", cls_node))
+		elif isinstance(cls_node, ast.MatchAs | ast.MatchStar) and cls_node.name:
+			list_sites.append((cls_node.name, cls_node.lineno, "match", cls_node))
+		elif isinstance(cls_node, ast.MatchMapping) and cls_node.rest:
+			list_sites.append((cls_node.rest, cls_node.lineno, "match", cls_node))
 	return [(*tuple_site, dict_parents) for tuple_site in list_sites]
 
 
@@ -614,7 +665,7 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 	"""
 	try:
 		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"), filename=str(path_file))
-	except SyntaxError:
+	except (SyntaxError, UnicodeDecodeError, ValueError):
 		return [(0, "<unparsable>", "module", "syntax")]
 	dict_imports = import_map(cls_tree)
 	list_found = []
@@ -648,14 +699,18 @@ def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
 	"""
 	try:
 		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-	except SyntaxError:
+	except (SyntaxError, UnicodeDecodeError, ValueError):
 		return []
 	list_found = []
-	list_variadic = [
-		cls_args.vararg for cls_args in ast.walk(cls_tree) if isinstance(cls_args, ast.arguments)
-	] + [cls_args.kwarg for cls_args in ast.walk(cls_tree) if isinstance(cls_args, ast.arguments)]
+	dict_variadic = dict.fromkeys(
+		id(cls_var)
+		for cls_args in ast.walk(cls_tree)
+		if isinstance(cls_args, ast.arguments)
+		for cls_var in (cls_args.vararg, cls_args.kwarg)
+		if cls_var is not None
+	)
 	for cls_node in ast.walk(cls_tree):
-		if any(cls_node is cls_var for cls_var in list_variadic):
+		if id(cls_node) in dict_variadic:
 			continue
 		if isinstance(cls_node, ast.arg):
 			str_name, cls_ann, int_line = cls_node.arg, cls_node.annotation, cls_node.lineno
@@ -767,6 +822,45 @@ def print_report(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple)
 	print(f"\nTOTAL {sum(dict_area.values())} across {len(list_paths)} file(s)")
 
 
+def print_mismatches(list_paths: list, tuple_prefixes: tuple) -> None:
+	"""Print every prefix-vs-annotation disagreement and their count.
+
+	Parameters
+	----------
+	list_paths : list of pathlib.Path
+		Files to measure.
+	tuple_prefixes : tuple of str
+		The table vocabulary.
+	"""
+	int_total = 0
+	for path_file in list_paths:
+		for int_line, str_name, str_key in mismatch_findings(path_file, tuple_prefixes):
+			print(f"{show(path_file)}:{int_line}: {str_name} annotated {str_key}")
+			int_total += 1
+	print(f"{int_total} mismatch(es)")
+
+
+def reject_unknown_options(list_argv: list) -> bool:
+	"""Report any ``--option`` the script does not define, so a typo cannot start a full scan.
+
+	Parameters
+	----------
+	list_argv : list of str
+		The command-line arguments.
+
+	Returns
+	-------
+	bool
+		True (after printing them to stderr) when at least one option is unknown.
+	"""
+	list_unknown = [
+		str_arg for str_arg in list_argv if str_arg.startswith("--") and str_arg not in TUPLE_FLAGS
+	]
+	if list_unknown:
+		print(f"unknown option(s): {' '.join(list_unknown)}", file=sys.stderr)
+	return bool(list_unknown)
+
+
 def main(list_argv: list) -> int:
 	"""Run the gate, the report or the mismatch measurement.
 
@@ -778,24 +872,21 @@ def main(list_argv: list) -> int:
 	Returns
 	-------
 	int
-		1 when the check finds an unprefixed name, otherwise 0.
+		1 when the check finds an unprefixed name, 2 for an unknown option, otherwise 0.
 	"""
 	bool_report = "--report" in list_argv
 	bool_mismatches = "--mismatches" in list_argv
+	if reject_unknown_options(list_argv):
+		return 2
 	list_files = [str_arg for str_arg in list_argv if not str_arg.startswith("--")]
 	tuple_prefixes = table_prefixes()
-	tuple_fixtures = pytest_fixture_registry()
+	tuple_fixtures = () if bool_mismatches and not bool_report else pytest_fixture_registry()
 	list_paths = python_files(list_files)
 	if bool_report:
 		print_report(list_paths, tuple_prefixes, tuple_fixtures)
 		return 0
 	if bool_mismatches:
-		int_total = 0
-		for path_file in list_paths:
-			for int_line, str_name, str_key in mismatch_findings(path_file, tuple_prefixes):
-				print(f"{show(path_file)}:{int_line}: {str_name} annotated {str_key}")
-				int_total += 1
-		print(f"{int_total} mismatch(es)")
+		print_mismatches(list_paths, tuple_prefixes)
 		return 0
 	int_total = 0
 	for path_file in list_paths:

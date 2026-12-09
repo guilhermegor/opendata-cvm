@@ -58,8 +58,14 @@ poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação
 ```
 
 Isentos: `self`/`cls`/`_`/dunders, fixtures do pytest e de plugins instalados pedidas por
-funções `test_*`/`@fixture` em `tests/`, e parâmetros de método que sobrescreve um método de
-classe-base de terceiros.
+funções `test_*`/`@fixture` em `tests/`, parâmetros de funções de hook `pytest_*` em `tests/`,
+`model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe, e parâmetros de
+método (não dunder) que sobrescreve um método de classe-base de terceiros.
+
+⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) e a
+resolução das classes-base importam o que está instalado no interpretador. Rode a guarda no
+ambiente do Poetry (`poetry run`, ou `language: system` no pre-commit), nunca num venv
+isolado do pre-commit sem as dependências do projeto, ou o resultado diverge do CI.
 
 ## Servindo a documentação localmente
 

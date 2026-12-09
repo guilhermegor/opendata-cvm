@@ -12,12 +12,12 @@ import pytest
 
 
 _PATH_SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "check_type_prefix.py"
-_SPEC = importlib.util.spec_from_file_location("check_type_prefix", _PATH_SCRIPT)
-assert _SPEC is not None and _SPEC.loader is not None
-ctp = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(ctp)
+_CLS_SPEC = importlib.util.spec_from_file_location("check_type_prefix", _PATH_SCRIPT)
+assert _CLS_SPEC is not None and _CLS_SPEC.loader is not None
+cls_ctp = importlib.util.module_from_spec(_CLS_SPEC)
+_CLS_SPEC.loader.exec_module(cls_ctp)
 
-TUPLE_PREFIXES = ctp.table_prefixes()
+TUPLE_PREFIXES = cls_ctp.table_prefixes()
 
 
 def _names(
@@ -30,7 +30,7 @@ def _names(
 	path_file = path_tmp / str_filename
 	path_file.parent.mkdir(parents=True, exist_ok=True)
 	path_file.write_text(str_src, encoding="utf-8")
-	list_found = ctp.file_findings(path_file, TUPLE_PREFIXES, tuple_fixtures)
+	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, tuple_fixtures)
 	return [tuple_item[1] for tuple_item in list_found]
 
 
@@ -44,7 +44,7 @@ def test_table_prefixes_missing_section_raises(tmp_path: Path) -> None:
 	path_md = tmp_path / "CLAUDE.md"
 	path_md.write_text("# nothing here\n", encoding="utf-8")
 	with pytest.raises(ValueError, match="no prefix table"):
-		ctp.table_prefixes(path_md)
+		cls_ctp.table_prefixes(path_md)
 
 
 def test_prefixed_assignment_passes(tmp_path: Path) -> None:
@@ -206,7 +206,7 @@ def test_local_base_override_is_flagged(tmp_path: Path, monkeypatch: pytest.Monk
 	(path_pkg / "__init__.py").write_text(
 		"class Base:\n\tdef default(self, o):\n\t\treturn 1\n", encoding="utf-8"
 	)
-	monkeypatch.setattr(ctp, "PATH_ROOT", tmp_path)
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path)
 	monkeypatch.syspath_prepend(str(tmp_path / "src"))
 	str_src = (
 		"from localpkg_411 import Base\nclass E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
@@ -216,8 +216,8 @@ def test_local_base_override_is_flagged(tmp_path: Path, monkeypatch: pytest.Monk
 
 def test_report_area_follows_the_shipped_package_name() -> None:
 	"""The ingestion bucket is keyed on the package under ``src/``, not a hard-coded name."""
-	path_file = ctp.PATH_ROOT / "src" / "any_pkg" / "ingestion" / "fi" / "doc" / "x.py"
-	assert ctp.area_of(path_file) == "src/any_pkg/ingestion/fi"
+	path_file = cls_ctp.PATH_ROOT / "src" / "any_pkg" / "ingestion" / "fi" / "doc" / "x.py"
+	assert cls_ctp.area_of(path_file) == "src/any_pkg/ingestion/fi"
 
 
 def test_init_of_a_third_party_subclass_is_flagged(tmp_path: Path) -> None:
@@ -296,54 +296,102 @@ def test_tests_directory_is_judged_from_the_repo_relative_path(
 ) -> None:
 	"""A checkout below a directory named ``tests`` does not turn ``src/`` into test code."""
 	path_root = tmp_path / "tests" / "proj"
-	monkeypatch.setattr(ctp, "PATH_ROOT", path_root)
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", path_root)
 	assert _names(path_root, _STR_FIXTURE_TEST, ("monkeypatch",), str_filename) == list_expected
+
+
+def test_tuple_unpacked_loop_targets_are_labelled_loop(tmp_path: Path) -> None:
+	"""``for a, b in ...`` is a ``loop`` binding, not an ``assign`` one."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("for a, b in []:\n\tpass\n", encoding="utf-8")
+	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	assert [tuple_item[3] for tuple_item in list_found] == ["loop", "loop"]
+
+
+def test_match_captures_are_flagged(tmp_path: Path) -> None:
+	"""``case`` captures (as, star, mapping rest) are binding sites too."""
+	str_src = "match 1:\n\tcase [x, *rest]:\n\t\tpass\n\tcase {'k': 1, **others}:\n\t\tpass\n"
+	assert sorted(_names(tmp_path, str_src)) == ["others", "rest", "x"]
+
+
+def test_non_utf8_file_does_not_crash_the_run(tmp_path: Path) -> None:
+	"""An undecodable file is reported as unparsable instead of aborting the scan."""
+	path_file = tmp_path / "bad.py"
+	path_file.write_bytes(b"x = '\xff'\n")
+	assert [
+		tuple_item[1] for tuple_item in cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	] == ["<unparsable>"]
+
+
+def test_unknown_flag_is_rejected_not_scanned() -> None:
+	"""A mistyped option exits 2 instead of falling through to the blocking full scan."""
+	assert cls_ctp.main(["--reprot"]) == 2
+
+
+def test_fixture_alias_is_recorded_under_its_public_name(tmp_path: Path) -> None:
+	"""``@pytest.fixture(name="foo")`` is requested as ``foo``, not by the function name."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text(
+		"import pytest\n@pytest.fixture(name='foo')\ndef _impl():\n\treturn 1\n", encoding="utf-8"
+	)
+	assert cls_ctp.fixture_names_in(path_file) == ["foo"]
+
+
+def test_fixture_names_in_reads_a_single_module_plugin(tmp_path: Path) -> None:
+	"""A plugin that is one ``.py`` file, not a package, still contributes its fixtures."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text(
+		"import pytest\n@pytest.fixture\ndef bar():\n\treturn 1\n", encoding="utf-8"
+	)
+	assert cls_ctp.fixture_names_in(path_file) == ["bar"]
 
 
 def test_fixture_registry_contains_pytest_builtins() -> None:
 	"""The registry is built from the installed pytest, not a hand list."""
-	assert {"monkeypatch", "tmp_path", "capsys", "request"} <= set(ctp.pytest_fixture_registry())
+	assert {"monkeypatch", "tmp_path", "capsys", "request"} <= set(
+		cls_ctp.pytest_fixture_registry()
+	)
 
 
 def test_mismatch_is_reported(tmp_path: Path) -> None:
 	"""``int_x: str`` is measured by ``mismatch_findings``."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(int_x: str):\n\tpass\n", encoding="utf-8")
-	assert ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
+	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
 
 
 def test_json_prefix_is_a_raw_string_not_a_parsed_dict(tmp_path: Path) -> None:
 	"""``json_`` is a raw JSON string (``str``); a parsed ``dict`` takes ``dict_``."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(json_a: str, json_b: dict):\n\tpass\n", encoding="utf-8")
-	assert [tuple_item[1] for tuple_item in ctp.mismatch_findings(path_file, TUPLE_PREFIXES)] == [
-		"json_b"
-	]
+	assert [
+		tuple_item[1] for tuple_item in cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)
+	] == ["json_b"]
 
 
 def test_variadic_annotation_is_not_a_mismatch(tmp_path: Path) -> None:
 	"""``*tuple_args: str`` annotates the element type, so it agrees."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(*tuple_args: str):\n\tpass\n", encoding="utf-8")
-	assert ctp.mismatch_findings(path_file, TUPLE_PREFIXES) == []
+	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES) == []
 
 
 def test_main_exit_code_on_finding(tmp_path: Path) -> None:
 	"""``main`` exits 1 for an unprefixed file."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("x = 1\n", encoding="utf-8")
-	assert ctp.main([str(path_file)]) == 1
+	assert cls_ctp.main([str(path_file)]) == 1
 
 
 def test_main_exit_code_when_clean(tmp_path: Path) -> None:
 	"""``main`` exits 0 for a clean file."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("int_x = 1\n", encoding="utf-8")
-	assert ctp.main([str(path_file)]) == 0
+	assert cls_ctp.main([str(path_file)]) == 0
 
 
 def test_report_never_fails(tmp_path: Path) -> None:
 	"""``--report`` exits 0 even on a dirty file."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("x = 1\n", encoding="utf-8")
-	assert ctp.main(["--report", str(path_file)]) == 0
+	assert cls_ctp.main(["--report", str(path_file)]) == 0
