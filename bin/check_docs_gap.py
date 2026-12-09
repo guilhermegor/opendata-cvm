@@ -111,12 +111,12 @@ def load_mkdocs(path_mkdocs: pathlib.Path) -> dict:
     )
 
 
-def nav_files(nav: object) -> set[str]:
+def nav_files(obj_nav: object) -> set[str]:
     """Collect every ``.md`` path registered anywhere in a (possibly nested) ``nav`` tree.
 
     Parameters
     ----------
-    nav : object
+    obj_nav : object
         The parsed ``nav`` value (a list of str / dict, arbitrarily nested).
 
     Returns
@@ -125,14 +125,14 @@ def nav_files(nav: object) -> set[str]:
         Every doc path referenced in the nav.
     """
     set_files: set[str] = set()
-    if isinstance(nav, str):
-        set_files.add(nav)
-    elif isinstance(nav, list):
-        for item in nav:
-            set_files |= nav_files(item)
-    elif isinstance(nav, dict):
-        for value in nav.values():
-            set_files |= nav_files(value)
+    if isinstance(obj_nav, str):
+        set_files.add(obj_nav)
+    elif isinstance(obj_nav, list):
+        for obj_item in obj_nav:
+            set_files |= nav_files(obj_item)
+    elif isinstance(obj_nav, dict):
+        for obj_value in obj_nav.values():
+            set_files |= nav_files(obj_value)
     return set_files
 
 
@@ -237,7 +237,7 @@ def published_pages(
     list_pages = []
     for path_md in sorted(_walk_markdown(path_docs)[0]):
         str_rel = path_md.relative_to(path_docs).as_posix()
-        if str_rel == "CLAUDE.md" or any(spec.match_file(str_rel) for spec in tuple_specs):
+        if str_rel == "CLAUDE.md" or any(cls_spec.match_file(str_rel) for cls_spec in tuple_specs):
             continue
         list_pages.append(str_rel)
     return list_pages
@@ -270,12 +270,12 @@ def check_orphan_pages(
     ]
 
 
-def check_nav_ceiling(nav: object, int_ceiling: int = INT_NAV_TOP_LEVEL_CEILING) -> list[str]:
+def check_nav_ceiling(obj_nav: object, int_ceiling: int = INT_NAV_TOP_LEVEL_CEILING) -> list[str]:
     """Return an error when ``nav:`` has more top-level entries than the ceiling.
 
     Parameters
     ----------
-    nav : object
+    obj_nav : object
         The parsed ``nav`` value.
     int_ceiling : int
         The most top-level entries allowed.
@@ -285,7 +285,7 @@ def check_nav_ceiling(nav: object, int_ceiling: int = INT_NAV_TOP_LEVEL_CEILING)
     list of str
         One message when the ceiling is exceeded, else empty.
     """
-    int_top = len(nav) if isinstance(nav, list) else 0
+    int_top = len(obj_nav) if isinstance(obj_nav, list) else 0
     if int_top <= int_ceiling:
         return []
     return [
