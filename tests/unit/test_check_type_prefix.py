@@ -216,6 +216,15 @@ def test_mismatch_is_reported(tmp_path: Path) -> None:
 	assert ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
 
 
+def test_json_prefix_is_a_raw_string_not_a_parsed_dict(tmp_path: Path) -> None:
+	"""``json_`` is a raw JSON string (``str``); a parsed ``dict`` takes ``dict_``."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def f(json_a: str, json_b: dict):\n\tpass\n", encoding="utf-8")
+	assert [tuple_item[1] for tuple_item in ctp.mismatch_findings(path_file, TUPLE_PREFIXES)] == [
+		"json_b"
+	]
+
+
 def test_variadic_annotation_is_not_a_mismatch(tmp_path: Path) -> None:
 	"""``*tuple_args: str`` annotates the element type, so it agrees."""
 	path_file = tmp_path / "m.py"

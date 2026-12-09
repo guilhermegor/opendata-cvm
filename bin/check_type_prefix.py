@@ -52,14 +52,14 @@ RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls", "_")
 DICT_ANNOTATION_PREFIX = {
-	"str": ("str",),
+	"str": ("str", "json"),
 	"int": ("int",),
 	"float": ("float",),
 	"bool": ("bool", "is", "has", "can"),
 	"bytes": ("bytes",),
 	"list": ("list",),
 	"tuple": ("tuple",),
-	"dict": ("dict", "json"),
+	"dict": ("dict",),
 	"Decimal": ("decimal",),
 	"Path": ("path",),
 	"DataFrame": ("df",),
