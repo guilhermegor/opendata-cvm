@@ -114,6 +114,11 @@ def test_identifier_masking_rejects_a_masked_literal(
 	assert mask.main() == 1
 
 
+def test_identifier_masking_fails_when_src_is_missing(tmp_path: Path) -> None:
+	"""A wrong working directory must not read as a pass."""
+	assert mask.main(["--root", str(tmp_path)]) == 1
+
+
 def test_identifier_masking_accepts_an_unmasked_literal(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

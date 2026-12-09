@@ -141,8 +141,8 @@ def _mask_message(path_file: pathlib.Path, int_line: int, str_value: str) -> str
         f"{path_file}:{int_line}: masked identifier literal '{str_value}' compared "
         f"directly - a masked CPF/CNPJ never equals the unmasked value stored in the "
         f"column, so this matches ZERO rows and raises nothing. Pass it through "
-        f"unmask_cpf()/unmask_cnpj() (filings_cvm._internal.utils.br_identifiers) first, or if this is "
-        f"deliberate, annotate the line: # {_ALLOW_MARKER} <reason>"
+        f"unmask_cpf()/unmask_cnpj() (opendata_cvm._internal.utils.br_identifiers) first, or if this "
+        f"is deliberate, annotate the line: # {_ALLOW_MARKER} <reason>"
     )
 
 
@@ -400,34 +400,69 @@ def check_python_file(path_file: pathlib.Path) -> list[str]:
     return list_problems
 
 
-def _discovered_files() -> tuple[list[pathlib.Path], list[pathlib.Path]]:
-    """Return every Python and ``.sql`` file under ``src/``.
+def _discovered_files(path_src: pathlib.Path) -> tuple[list[pathlib.Path], list[pathlib.Path]]:
+    """Return every Python and ``.sql`` file under ``path_src``.
+
+    Parameters
+    ----------
+    path_src : pathlib.Path
+        The ``src/`` directory to walk.
 
     Returns
     -------
     tuple of (list of pathlib.Path, list of pathlib.Path)
         ``(list_py, list_sql)``, both sorted; empty when ``src/`` has no such files.
     """
-    path_src = pathlib.Path(_SRC_ROOT)
     list_py = sorted(p for p in path_src.rglob("*.py") if "__pycache__" not in p.parts)
     list_sql = sorted(path_src.rglob("*.sql"))
     return list_py, list_sql
 
 
-def main() -> int:
+def _resolve_src(list_argv: list[str]) -> pathlib.Path | None:
+    """Return the ``src/`` directory to check, or ``None`` after printing why it is unusable.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        ``["--root", <dir>]`` or empty (the working directory).
+
+    Returns
+    -------
+    pathlib.Path or None
+        The existing ``src/`` directory, else ``None``.
+    """
+    path_root = pathlib.Path(".")
+    if list_argv[:1] == ["--root"]:
+        if len(list_argv) < 2:
+            print("FAIL: --root needs a directory", file=sys.stderr)
+            return None
+        path_root = pathlib.Path(list_argv[1])
+    path_src = path_root / _SRC_ROOT
+    if not path_src.is_dir():
+        print(f"FAIL: no {path_src}/ directory - the identifier masking check checked NOTHING.")
+        return None
+    return path_src
+
+
+def main(list_argv: list[str] | None = None) -> int:
     """Check every Python and ``.sql`` file under ``src/`` for masked-identifier comparisons.
+
+    Parameters
+    ----------
+    list_argv : list of str, optional
+        ``["--root", <dir>]`` to check a tree other than the working directory.
 
     Returns
     -------
     int
-        ``0`` when the tree complies (or ``src/`` does not exist), ``1`` otherwise.
+        ``0`` when the tree complies, ``1`` when it does not or ``src/`` is missing
+        (a wrong working directory must not read as a pass).
     """
-    path_src = pathlib.Path(_SRC_ROOT)
-    if not path_src.is_dir():
-        print(f"No {_SRC_ROOT}/ directory - skipping the identifier masking check.")
-        return 0
+    path_src = _resolve_src(list_argv or [])
+    if path_src is None:
+        return 1
 
-    list_py, list_sql = _discovered_files()
+    list_py, list_sql = _discovered_files(path_src)
     if not list_py and not list_sql:
         print(
             f"FAIL: 0 Python and 0 .sql files discovered under {_SRC_ROOT}/ - the identifier masking "
@@ -461,4 +496,4 @@ if __name__ == "__main__":
         if hasattr(cls_stream, "reconfigure"):
             cls_stream.reconfigure(encoding="utf-8", errors="replace")
 
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
