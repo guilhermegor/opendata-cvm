@@ -8,7 +8,7 @@ Portal roots `fidc/`, `fii/`, `fip/`, `fiagro/` e `fie/` — os fundos com infor
 
 #### `InfMensalFidcTab*Reader` (18 readers)
 
-`opendata_cvm.ingestion.InfMensalFidcTab{I,II,III,IV,V,VI,VII,VIII,IX,X,X1,X11,X2,X3,X4,X5,X6,X7}Reader`
+`opendata_cvm.ingestion.fidc.InfMensalFidcTab{I,II,III,IV,V,VI,VII,VIII,IX,X,X1,X11,X2,X3,X4,X5,X6,X7}Reader`
 
 Os 18 membros de `inf_mensal_fidc_AAAAMM.zip` — as tabelas do **Informe Mensal FIDC** (Tabelas I–X
 mais as sub-tabelas de X), um reader por membro. Inaugura o *portal root* `fidc/`. Página completa:
@@ -45,7 +45,7 @@ pl = InfMensalFidcTabIVReader(date_ref=date(2025, 6, 1), retry_policy=cls_retry_
 
 #### `InfMensalFii*Reader` (3 readers)
 
-`opendata_cvm.ingestion.InfMensalFii{Geral,AtivoPassivo,Complemento}Reader`
+`opendata_cvm.ingestion.fii.InfMensalFii{Geral,AtivoPassivo,Complemento}Reader`
 
 Os 3 membros de `inf_mensal_fii_AAAA.zip` — o **Informe Mensal FII**, um reader por membro.
 Inaugura o *portal root* `fii/`. Página completa: [Informe Mensal FII](../ingestion/inf_mensal_fii.md).
@@ -80,7 +80,7 @@ junho = df_[df_["Data_Referencia"] == date(2025, 6, 1)]
 
 #### `DfinFiiReader`
 
-`opendata_cvm.ingestion.DfinFiiReader`
+`opendata_cvm.ingestion.fii.DfinFiiReader`
 
 O **índice** das demonstrações financeiras dos FII (`dfin_fii_AAAA.csv`) — uma linha por documento
 entregue. Página completa: [DFIN FII](../ingestion/dfin_fii.md).
@@ -115,7 +115,7 @@ df_ = DfinFiiReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 2025
 
 #### `InfTrimestralFii*Reader` (16 readers)
 
-`opendata_cvm.ingestion.InfTrimestralFii{Geral,Complemento,Ativo,AtivoGarantiaRentabilidade,Direito,Imovel,ImovelDesempenho,ImovelRendaAcabadoContrato,ImovelRendaAcabadoInquilino,Terreno,AquisicaoImovel,AquisicaoTerreno,AlienacaoImovel,AlienacaoTerreno,RentabilidadeEfetiva,ResultadoContabilFinanceiro}Reader`
+`opendata_cvm.ingestion.fii.InfTrimestralFii{Geral,Complemento,Ativo,AtivoGarantiaRentabilidade,Direito,Imovel,ImovelDesempenho,ImovelRendaAcabadoContrato,ImovelRendaAcabadoInquilino,Terreno,AquisicaoImovel,AquisicaoTerreno,AlienacaoImovel,AlienacaoTerreno,RentabilidadeEfetiva,ResultadoContabilFinanceiro}Reader`
 
 Os 16 membros de `inf_trimestral_fii_AAAA.zip` — o **Informe Trimestral FII**, um reader por membro.
 Página completa: [Informe Trimestral FII](../ingestion/inf_trimestral_fii.md).
@@ -150,7 +150,7 @@ primeiro_tri = df_[df_["Data_Referencia"] == date(2025, 3, 31)]
 
 #### `InfAnualFii*Reader` (12 readers)
 
-`opendata_cvm.ingestion.InfAnualFii{Geral,Complemento,AtivoAdquirido,AtivoTransacao,AtivoValorContabil,DistribuicaoCotistas,DiretorResponsavel,ExperienciaProfissional,PrestadorServico,Processo,ProcessoSemelhante,RepresentanteCotista}Reader`
+`opendata_cvm.ingestion.fii.InfAnualFii{Geral,Complemento,AtivoAdquirido,AtivoTransacao,AtivoValorContabil,DistribuicaoCotistas,DiretorResponsavel,ExperienciaProfissional,PrestadorServico,Processo,ProcessoSemelhante,RepresentanteCotista}Reader`
 
 Os 12 membros de `inf_anual_fii_AAAA.zip` — o **Informe Anual FII**, um reader por membro. **Com ele
 o portal root `fii/` fica completo (4/4).** Página completa:
@@ -187,7 +187,7 @@ df_ = InfAnualFiiProcessoReader(date_ref=date(2025, 6, 15)).read()   # o ANO de 
 
 #### `InfTrimestralFipReader` · `InfQuadrimestralFipReader` (2 readers)
 
-`opendata_cvm.ingestion.InfTrimestralFipReader` · `opendata_cvm.ingestion.InfQuadrimestralFipReader`
+`opendata_cvm.ingestion.fip.InfTrimestralFipReader` · `opendata_cvm.ingestion.fip.InfQuadrimestralFipReader`
 
 Os dois informes periódicos dos **FIP** (`inf_trimestral_fip_AAAA.csv`, `inf_quadrimestral_fip_AAAA.csv`),
 que **inauguram o portal root `fip/`**. O trimestral é o regime **pré-RCVM 175** (2010–2023); o
@@ -222,7 +222,7 @@ df_ = InfQuadrimestralFipReader(date_ref=date(2024, 8, 15)).read()   # o ANO de 
 
 #### `InfMensalFiagroReader` · `InfMensalFiagroSubclasseReader` (2 readers)
 
-`opendata_cvm.ingestion.InfMensalFiagroReader` · `opendata_cvm.ingestion.InfMensalFiagroSubclasseReader`
+`opendata_cvm.ingestion.fiagro.InfMensalFiagroReader` · `opendata_cvm.ingestion.fiagro.InfMensalFiagroSubclasseReader`
 
 Os dois membros do Informe Mensal dos **FIAGRO** (`inf_mensal_fiagro_AAAAMM.zip`), que
 **inauguram o portal root `fiagro/`**. `InfMensalFiagroReader` lê o informe proper (133 colunas,
@@ -257,8 +257,8 @@ df_ = InfMensalFiagroReader(date_ref=date(2025, 6, 1)).read()   # o MÊS 2025-06
 
 #### `BalanceteFieReader` · `BalancoFieReader` · `MedidasMesFieReader` (3 readers)
 
-`opendata_cvm.ingestion.BalanceteFieReader` · `opendata_cvm.ingestion.BalancoFieReader` ·
-`opendata_cvm.ingestion.MedidasMesFieReader`
+`opendata_cvm.ingestion.fie.BalanceteFieReader` · `opendata_cvm.ingestion.fie.BalancoFieReader` ·
+`opendata_cvm.ingestion.fie.MedidasMesFieReader`
 
 Os três datasets dos **FIE** (Fundos de Investimento Especialmente constituídos), que **completam o
 portal root `fie/`**. Página completa: [FIE](../ingestion/fie.md). Não há `FIE/CAD`.

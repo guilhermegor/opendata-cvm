@@ -6,7 +6,7 @@ Os readers `Meta*Reader` atravessam **todos** os portal roots (cada um mora no r
 
 ---
 
-#### `Meta*Reader` (52 readers)
+#### `Meta*Reader` (53 readers)
 
 Os **META** — a spec que a própria CVM publica para cada dataset (`.../<DATASET>/META/`). Um reader
 por dataset; página completa em [META (metadados da CVM)](../ingestion/meta.md).

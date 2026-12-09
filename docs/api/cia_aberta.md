@@ -19,9 +19,9 @@ Página completa em [Cadastro de Companhias Abertas](../ingestion/cia_aberta_cad
   ~2.677 linhas). ⚠️ **Não é cópia do CIA_ESTRANG/CIA_INCENT** (chave `CNPJ_CIA`, não `CNPJ`;
   acrescenta `TP_MERC`). Duas colunas de CNPJ (`CNPJ_CIA` + `CNPJ_AUDITOR`); `RESP` sem CPF.
 
-> ⚠️ CIA_ABERTA tem **9 datasets** — esta seção cobre só o `CAD`. Dos 7 `DOC/`, o **IPE** já está
-> implementado (abaixo); CGVN, DFP, FCA, FRE, ITR e VLMO, mais o `EVENTOS/RECOMPRA_ACOES`, virão
-> como readers próprios.
+> ⚠️ CIA_ABERTA tem **9 datasets** — esta seção cobre só o `CAD`. Os outros 8 (os 7 `DOC/` —
+> CGVN, DFP, FCA, FRE, IPE, ITR e VLMO — e o `EVENTOS/RECOMPRA_ACOES`) também estão implementados,
+> cada um com sua seção abaixo.
 
 ##### `__init__(path_raw=None, retry_policy=None, cls_logger=None)`
 
@@ -418,10 +418,10 @@ os do dataset que carregam CPF), **3ª: diversidade** (11 membros de contagens a
 
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
-Cada reader coage **as suas próprias** colunas de data (1 a 5 nestas fatias); branco vira `NaT`.
+Cada reader coage **as suas próprias** colunas de data (1 a 5 por membro); branco vira `NaT`.
 Duas colunas chegam **inteiramente vazias** em 2025 (`auditor.Data_Fim_Contratacao`,
 `posicao_acionaria.Data_Composicao_Capital_Social`) e seguem **data por contrato**. Contracts
-**pinados** aos 15 headers verbatim.
+**pinados** aos 36 headers verbatim.
 
 ```python
 from datetime import date

@@ -44,7 +44,7 @@ df_ = InformeDiarioReader(date_ref=date(2025, 1, 15)).read()
 ```
 
 O leitor baixa, descompacta e faz o parse em um diretório temporário, valida o
-[contrato](api/index.md) (colunas obrigatórias + coluna de CNPJ coercível) e aplica os tipos
+[contrato](ingestion/informe_diario.md) (colunas obrigatórias + coluna de CNPJ coercível) e aplica os tipos
 declarados. As colunas monetárias são mantidas como **texto exato** (o que a CVM publicou),
 nunca `float` — converta para `Decimal` no ponto em que for calcular.
 

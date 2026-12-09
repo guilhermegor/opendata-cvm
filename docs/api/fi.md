@@ -8,7 +8,7 @@ Portal root `fi/` — Fundos de Investimento: documentos periódicos (`FI/DOC`) 
 
 #### `InformeDiarioReader`
 
-`opendata_cvm.ingestion.InformeDiarioReader`
+`opendata_cvm.ingestion.fi.InformeDiarioReader`
 
 Lê o dump mensal de *open-data* do Informe Diário de fundos (`inf_diario_fi_AAAAMM`) e o devolve
 como um `DataFrame` tipado e validado por contrato.
@@ -45,7 +45,7 @@ df_ = InformeDiarioReader(date_ref=date(2025, 1, 15)).read()
 
 #### `CdaReader`
 
-`opendata_cvm.ingestion.CdaReader`
+`opendata_cvm.ingestion.fi.CdaReader`
 
 Lê o dump mensal de *open-data* do CDA (`cda_fi_AAAAMM`), consolida os blocos de ativos
 `BLC_1`…`BLC_8` numa única granularidade (fundo × data × ativo) e traz o `VL_PATRIM_LIQ` do fundo
@@ -89,7 +89,7 @@ df_["PCT_PL"] = df_["VL_MERC_POS_FINAL"].map(Decimal) / df_["VL_PATRIM_LIQ"].map
 
 #### `LaminaCarteiraReader`
 
-`opendata_cvm.ingestion.LaminaCarteiraReader`
+`opendata_cvm.ingestion.fi.LaminaCarteiraReader`
 
 Lê o membro `lamina_fi_carteira_AAAAMM` do dump mensal da Lâmina (`lamina_fi_AAAAMM.zip`) e devolve
 a alocação de cada fundo **por tipo de ativo**. Complementa o `CdaReader`: este traz o percentual
@@ -130,7 +130,7 @@ df_["PCT"] = df_["PR_PL_ATIVO"].map(Decimal)
 
 #### `LaminaReader`
 
-`opendata_cvm.ingestion.LaminaReader`
+`opendata_cvm.ingestion.fi.LaminaReader`
 
 Lê o membro `lamina_fi_AAAAMM` do dump mensal da Lâmina (`lamina_fi_AAAAMM.zip`) — a lâmina
 propriamente dita — e devolve uma linha por classe de fundo, com as suas **78 colunas**. Lê um
@@ -362,7 +362,7 @@ df_2025 = ExtratoFiReader(date_ref=date(2025, 6, 15)).read()
 
 #### `CadastroFiReader`
 
-`opendata_cvm.ingestion.CadastroFiReader`
+`opendata_cvm.ingestion.fi.CadastroFiReader`
 
 Lê `cad_fi.csv`, o **retrato do estado atual** do cadastro de fundos. É o único leitor **sem
 `date_ref`**: o artefato não é particionado por mês.
@@ -398,7 +398,7 @@ ativos = df_[df_["SIT"] == "EM FUNCIONAMENTO NORMAL"]
 
 #### `RegistroFundoReader` · `RegistroClasseReader` · `RegistroSubclasseReader`
 
-`opendata_cvm.ingestion.RegistroFundoReader` · `…RegistroClasseReader` · `…RegistroSubclasseReader`
+`opendata_cvm.ingestion.fi.RegistroFundoReader` · `…RegistroClasseReader` · `…RegistroSubclasseReader`
 
 Lêem os três membros de `registro_fundo_classe.zip` — o cadastro pós-**Resolução CVM 175**, na
 hierarquia `fundo → classe → subclasse`. É onde estão os fundos **vivos** (o `registro_fundo` tinha
@@ -440,7 +440,7 @@ fc = classes.merge(fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"
 
 #### `CadastroFiHist*Reader` (19 readers)
 
-`opendata_cvm.ingestion.CadastroFiHist{Admin,Auditor,Classe,Condom,Controlador,Custodiante,DenomComerc,DenomSocial,DiretorResp,Exclusivo,ExercSocial,Fic,Gestor,PublicoAlvo,Rentab,Sit,TaxaAdm,TaxaPerfm,TribLprazo}Reader`
+`opendata_cvm.ingestion.fi.CadastroFiHist{Admin,Auditor,Classe,Condom,Controlador,Custodiante,DenomComerc,DenomSocial,DiretorResp,Exclusivo,ExercSocial,Fic,Gestor,PublicoAlvo,Rentab,Sit,TaxaAdm,TaxaPerfm,TribLprazo}Reader`
 
 Os 19 membros de `cad_fi_hist.zip` — o **log de alterações** de cada atributo mutável do cadastro
 CAD/FI legado (situação, denominação, taxas, gestor, …), um reader por membro. Página completa:

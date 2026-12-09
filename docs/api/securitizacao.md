@@ -8,8 +8,8 @@ Portal roots `securit/` e `emissor_cepac/`. Agrupados porque o `emissor_cepac/` 
 
 #### `DfinCraReader` · `DfinCriReader` · `CadastroEmissorCepacReader` (3 readers)
 
-`opendata_cvm.ingestion.DfinCraReader` · `opendata_cvm.ingestion.DfinCriReader` ·
-`opendata_cvm.ingestion.CadastroEmissorCepacReader`
+`opendata_cvm.ingestion.securit.DfinCraReader` · `opendata_cvm.ingestion.securit.DfinCriReader` ·
+`opendata_cvm.ingestion.emissor_cepac.CadastroEmissorCepacReader`
 
 Os três datasets de **CSV solto** da Securitização + emissores de CEPAC, que **inauguram** os portal
 roots `securit/` e `emissor_cepac/`. Página completa:
@@ -45,7 +45,7 @@ cad = CadastroEmissorCepacReader().read()               # snapshot dos emissores
 
 #### `InfMensalOts*Reader` (8 readers)
 
-`opendata_cvm.ingestion.InfMensalOts{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
+`opendata_cvm.ingestion.securit.InfMensalOts{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
 
 As 8 seções do Informe Mensal das operações de securitização não-CRA/CRI
 (`inf_mensal_ots_AAAA.zip`). Página completa:
@@ -79,7 +79,7 @@ df_ = InfMensalOtsClasseReader(date_ref=date(2025, 6, 1)).read()   # o ANO de 20
 
 #### `InfMensalCra*Reader` (8 readers)
 
-`opendata_cvm.ingestion.InfMensalCra{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
+`opendata_cvm.ingestion.securit.InfMensalCra{Geral,AtivoPassivo,Classe,DireitosCreditorios,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor}Reader`
 
 As 8 seções do Informe Mensal das operações de **CRA** (*Certificado de Recebíveis do Agronegócio*,
 `inf_mensal_cra_AAAA.zip`). Página completa:
@@ -119,7 +119,7 @@ df_ = InfMensalCraDireitosCreditoriosReader(date_ref=date(2025, 6, 1)).read()   
 
 #### `InfMensalCri*Reader` (11 readers)
 
-`opendata_cvm.ingestion.InfMensalCri{Geral,AtivoPassivo,Classe,Creditos,Carteira,CarteiraModificacao,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor,Responsavel}Reader`
+`opendata_cvm.ingestion.securit.InfMensalCri{Geral,AtivoPassivo,Classe,Creditos,Carteira,CarteiraModificacao,Desembolso,FluxoCaixa,Derivativos,CedenteDevedor,Responsavel}Reader`
 
 As 11 seções do Informe Mensal das operações de **CRI** (*Certificado de Recebíveis Imobiliários*,
 `inf_mensal_cri_AAAA.zip`). Página completa:
