@@ -104,6 +104,10 @@ jobs:
             exit 1
           fi
 
+      - name: Run Dependency Vulnerability Audit (pip-audit)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: bash bin/audit_dependencies.sh
+
       - name: Run Docstring Type Consistency Check
         if: runner.os == 'Linux'
         run: |
