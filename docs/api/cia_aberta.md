@@ -156,9 +156,9 @@ membros**, particionado por ano: o índice + 9 tabelas de detalhe. Página compl
 > `CNPJ_Companhia` / `Data_Referencia` / `ID_Documento`. Gerar os 10 de um molde só quebra o índice
 > **em silêncio** — pinado por teste.
 
-> ⚠️ **`departamento_acionistas` é header-only** (0 linhas em 2025) → seu contract declara **nenhuma**
-> coluna de CNPJ, porque o check exige um valor **presente** e um artefato legitimamente vazio
-> levantaria `ContractError`. Provado por mutação.
+> ⚠️ **`departamento_acionistas` é header-only** (0 linhas em 2025) e **mesmo assim declara
+> `CNPJ_Companhia`** (#320): desde o #317 o check de CNPJ aceita uma coluna vazia, e ela é a chave
+> da companhia (a única coluna de CNPJ/CPF do membro).
 
 > ⚠️ **DADO PESSOAL (LGPD):** `dri.CPF_Responsavel` (1.003 CPF + 4 CNPJ),
 > `auditor.CPF_Responsavel_Tecnico` e o misto `auditor.CPF_CNPJ_Auditor`. Devolvidos como texto

@@ -9,7 +9,7 @@ página por root seria quase vazia. O envio vive no pacote separado `layouts-cvm
 
 ## Páginas
 
-Cada linha é um portal root, na ordem do `src/opendata_cvm/ingestion/`; o root é o que se
+Cada linha é um portal root (agrupados por tema); o root é o que se
 importa (`from opendata_cvm.ingestion.<root> import …`).
 
 | Root | Página |
@@ -31,9 +31,10 @@ como estender](reference.md) ficam em uma página à parte.
 Esta seção é um **diretório, e não uma página única**, de propósito: uma `api.md` única vira a
 maior página do repositório, e dividi-la depois **apodrece todo link profundo já publicado** —
 para sempre, quando a documentação versionada (`mike`) está no ar, pois `/<versão>/api/#âncora`
-existe eternamente. As âncoras de símbolo de antes da divisão (`/api/reference/#<Símbolo>`) não
-têm redirecionamento: a divisão por root é a segunda mudança de URL e a última, e um plugin de
-redirecionamento não valeria a dependência.
+existe eternamente. As âncoras de símbolo de antes da divisão (`/api/#<Símbolo>`, que o script
+desta página redirecionava, e `/api/reference/#<Símbolo>`) não têm redirecionamento: a divisão por
+root é a segunda mudança de URL e a última, e um plugin de redirecionamento não valeria a
+dependência.
 
 Ao adicionar páginas:
 

@@ -282,7 +282,7 @@ portal root `fie/`**. Página completa: [FIE](../ingestion/fie.md). Não há `FI
 ##### `read(int_timeout_s=60) -> pd.DataFrame`
 
 Devolve as linhas do período. Só `DT_COMPTC` vira `date`; saldos, contagens e códigos ficam texto
-exato. Levanta `OSError`, `ContractError` ou (nos balanços) `ValueError` se o membro do ZIP faltar.
+exato. Levanta `OSError`, `ContractError` ou (nos ZIPs, balancete e balanço) `ValueError` se o membro faltar.
 
 ```python
 from datetime import date

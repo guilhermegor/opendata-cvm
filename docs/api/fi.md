@@ -364,8 +364,8 @@ df_2025 = ExtratoFiReader(date_ref=date(2025, 6, 15)).read()
 
 `opendata_cvm.ingestion.fi.CadastroFiReader`
 
-Lê `cad_fi.csv`, o **retrato do estado atual** do cadastro de fundos. É o único leitor **sem
-`date_ref`**: o artefato não é particionado por mês.
+Lê `cad_fi.csv`, o **retrato do estado atual** do cadastro de fundos. Como todo
+snapshot, é **sem `date_ref`**: o artefato não é particionado por mês.
 
 ##### `CadastroFiReader(path_raw=None, retry_policy=None, cls_logger=None)`
 

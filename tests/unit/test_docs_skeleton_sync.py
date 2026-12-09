@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+import re
 
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -30,3 +31,29 @@ def test_skeleton_pages_exist() -> None:
 def test_api_reference_is_a_directory() -> None:
 	"""The API reference never reverts to a single ``api.md`` (deep links would rot)."""
 	assert not (_ROOT / "docs" / "api.md").exists()
+
+
+def _ingestion_roots() -> list[str]:
+	"""Return the portal-root package names under ``src/opendata_cvm/ingestion/``."""
+	return sorted(
+		path.name
+		for path in (_ROOT / "src" / "opendata_cvm" / "ingestion").iterdir()
+		if path.is_dir() and not path.name.startswith("_")
+	)
+
+
+def _api_index() -> str:
+	"""Return the text of ``docs/api/index.md``."""
+	return (_ROOT / "docs" / "api" / "index.md").read_text(encoding="utf-8")
+
+
+def test_api_index_table_lists_every_ingestion_root() -> None:
+	"""Every ``ingestion/`` root is named in a row of the ``docs/api/index.md`` table."""
+	list_rows = [line for line in _api_index().splitlines() if line.startswith("| `")]
+	set_listed = set(re.findall(r"`([a-z_]+)`", "".join(list_rows)))
+	assert set_listed >= set(_ingestion_roots())
+
+
+def test_api_index_root_count_matches_the_package() -> None:
+	"""The "N roots" claim in ``docs/api/index.md`` equals the real number of roots."""
+	assert f"Os {len(_ingestion_roots())} roots acima" in _api_index()

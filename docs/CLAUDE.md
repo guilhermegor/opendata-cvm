@@ -78,8 +78,9 @@ the 0.26.0 breaking change, how to extend); the per-symbol roster lives in the g
 `cadastros_e_atos.md`, `cia_aberta.md`, `meta.md`). A new reader goes in the page of its root; a root
 that fits no group gets its own page, registered in `nav:` **and** in the `index.md` table in the
 same commit. Link to the directory as `api/index.md` / `../api/index.md`, never `api.md`;
-`test_docs_skeleton_sync.py` fails if `docs/api.md` reappears. The old `/api/reference/#<Symbol>`
-anchors have no redirect (deliberate: no plugin dependency for a second URL move).
+`test_docs_skeleton_sync.py` fails if `docs/api.md` reappears or an `ingestion/` root is missing
+from the `index.md` table. The old `/api/#<Symbol>` and `/api/reference/#<Symbol>` anchors have no
+redirect (deliberate: no plugin dependency for a second URL move).
 
 Other layout pieces from the BlueprintX template: `docs/examples.md` (task recipes),
 `docs/stylesheets/brand.css` (wired through `extra_css`), `docs/assets/logo.png` (`theme.logo` and
