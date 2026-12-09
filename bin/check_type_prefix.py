@@ -27,6 +27,12 @@ Exempt, because the code does not choose the name:
   the override must keep the parent's keyword names. Dunders such as ``__init__`` are not
   exempt: their parameters are the subclass's own choice.
 
+A line-scoped opt-out, ``# prefix-ok: <reason>`` (the reason is required, as with
+``# dtype-ok:`` in ``check_dtypes``), exempts every binding on that line: use it for a name the
+library publishes, such as a public keyword parameter, whose rename would be a breaking change.
+
+Not covered: instance attributes (``self.x = ...``), which are attribute stores, not names.
+
 Prefix-vs-annotation mismatches (``int_x: str``) are measured by ``--mismatches`` and are not
 part of the blocking check: the annotation only names a type for the unambiguous builtin and
 library types in ``DICT_ANNOTATION_PREFIX``.
@@ -58,6 +64,7 @@ RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls", "_")
 TUPLE_FLAGS = ("--report", "--mismatches")
+RE_OPT_OUT = re.compile(r"#\s*prefix-ok:\s*\S")
 TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
 DICT_ANNOTATION_PREFIX = {
 	"str": ("str", "json"),
@@ -149,7 +156,7 @@ def fixture_public_name(cls_func: ast.FunctionDef | ast.AsyncFunctionDef) -> str
 		function's own name.
 	"""
 	for cls_dec in cls_func.decorator_list:
-		if not isinstance(cls_dec, ast.Call):
+		if not isinstance(cls_dec, ast.Call) or not is_fixture_decorator(cls_dec):
 			continue
 		for cls_kw in cls_dec.keywords:
 			if cls_kw.arg == "name" and isinstance(cls_kw.value, ast.Constant):
@@ -174,7 +181,7 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 	for path_file in [path_dir] if path_dir.is_file() else path_dir.rglob("*.py"):
 		try:
 			cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-		except (SyntaxError, UnicodeDecodeError, ValueError):
+		except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
 			continue
 		for cls_node in ast.walk(cls_tree):
 			if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
@@ -203,6 +210,38 @@ def is_fixture_decorator(cls_dec: ast.expr) -> bool:
 	return isinstance(cls_target, ast.Name) and cls_target.id == "fixture"
 
 
+def entry_point_path(str_value: str) -> pathlib.Path | None:
+	"""Locate, without importing, what a ``pytest11`` entry point names.
+
+	Parameters
+	----------
+	str_value : str
+		The entry point value, ``package.module[:attr]``.
+
+	Returns
+	-------
+	pathlib.Path or None
+		The package directory when the entry point is a package (its fixtures live in sibling
+		modules), the single ``.py`` file when it is a submodule, ``None`` when not found.
+	"""
+	list_parts = str_value.split(":")[0].split(".")
+	cls_spec = importlib.util.find_spec(list_parts[0])
+	if cls_spec is None:
+		return None
+	if len(list_parts) == 1:
+		if cls_spec.submodule_search_locations:
+			return pathlib.Path(next(iter(cls_spec.submodule_search_locations)))
+		return pathlib.Path(cls_spec.origin) if cls_spec.origin else None
+	if not cls_spec.submodule_search_locations:
+		return None
+	path_sub = pathlib.Path(next(iter(cls_spec.submodule_search_locations)), *list_parts[1:])
+	path_file = path_sub.with_suffix(".py")
+	if path_file.is_file():
+		return path_file
+	return path_sub if path_sub.is_dir() else None
+
+
+@functools.cache
 def pytest_fixture_registry() -> tuple:
 	"""Build the set of fixture names pytest and installed pytest plugins inject.
 
@@ -210,9 +249,10 @@ def pytest_fixture_registry() -> tuple:
 	-------
 	tuple of str
 		Names defined by ``_pytest`` (plus ``request``, which pytest injects without a
-		``@fixture`` function, hence ``TUPLE_PSEUDO_FIXTURES``) plus every top-level package
+		``@fixture`` function, hence ``TUPLE_PSEUDO_FIXTURES``) plus the module or package
 		behind a ``pytest11``
-		entry point, so the set follows the installed versions without a hand list.
+		entry point (the entry-point module, never its whole top-level package), so the set
+		follows the installed versions without a hand list. Cached per process.
 	"""
 	list_names = []
 	list_dirs = []
@@ -220,14 +260,9 @@ def pytest_fixture_registry() -> tuple:
 	if cls_spec and cls_spec.submodule_search_locations:
 		list_dirs.extend(pathlib.Path(str_loc) for str_loc in cls_spec.submodule_search_locations)
 	for cls_entry in importlib.metadata.entry_points(group=STR_PYTEST_PLUGIN_GROUP):
-		str_top = cls_entry.value.split(":")[0].split(".")[0]
-		cls_plugin_spec = importlib.util.find_spec(str_top)
-		if cls_plugin_spec and cls_plugin_spec.submodule_search_locations:
-			list_dirs.extend(
-				pathlib.Path(str_loc) for str_loc in cls_plugin_spec.submodule_search_locations
-			)
-		elif cls_plugin_spec and (cls_plugin_spec.origin or "").endswith(".py"):
-			list_dirs.append(pathlib.Path(cls_plugin_spec.origin))
+		path_plugin = entry_point_path(cls_entry.value)
+		if path_plugin is not None:
+			list_dirs.append(path_plugin)
 	for path_dir in list_dirs:
 		list_names.extend(fixture_names_in(path_dir))
 	return tuple(dict.fromkeys([*list_names, *TUPLE_PSEUDO_FIXTURES]))
@@ -253,13 +288,14 @@ def import_map(cls_tree: ast.Module) -> dict:
 				dict_map[cls_alias.asname or cls_alias.name] = (cls_node.module, cls_alias.name)
 		elif isinstance(cls_node, ast.Import):
 			for cls_alias in cls_node.names:
-				dict_map[cls_alias.asname or cls_alias.name.split(".")[0]] = (cls_alias.name, "")
+				str_bound = cls_alias.asname or cls_alias.name.split(".")[0]
+				dict_map[str_bound] = (cls_alias.name if cls_alias.asname else str_bound, "")
 	return dict_map
 
 
 @functools.cache
 def local_packages(path_root: pathlib.Path) -> tuple:
-	"""Name the first-party packages, i.e. the directories under ``src/`` with an ``__init__``.
+	"""Name the first-party modules: ``src/`` packages, ``tests`` and the ``bin/`` scripts.
 
 	Parameters
 	----------
@@ -269,18 +305,19 @@ def local_packages(path_root: pathlib.Path) -> tuple:
 	Returns
 	-------
 	tuple of str
-		Package names, empty when there is no ``src/``.
+		Importable names; ``tests`` and ``bin/*.py`` stems count because running a script puts
+		``bin/`` first on ``sys.path`` and importing them would execute repository code.
 	"""
 	path_src = path_root / "src"
-	if not path_src.is_dir():
-		return ()
-	return tuple(
-		sorted(
+	list_names = ["tests"]
+	list_names.extend(path_bin.stem for path_bin in (path_root / "bin").glob("*.py"))
+	if path_src.is_dir():
+		list_names.extend(
 			path_pkg.name
 			for path_pkg in path_src.iterdir()
 			if (path_pkg / "__init__.py").is_file()
 		)
-	)
+	return tuple(sorted(list_names))
 
 
 def import_origin(str_module: str, str_attr: str) -> object:
@@ -339,7 +376,7 @@ def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	try:
 		cls_origin = import_origin(str_module, str_attr)
 		return getattr(cls_origin, str_member, None) if str_member else cls_origin
-	except Exception:  # noqa: BLE001
+	except (Exception, SystemExit):  # noqa: BLE001
 		return None
 
 
@@ -531,7 +568,12 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 	str
 		``loop``, ``comp``, ``with`` or ``assign``.
 	"""
-	dict_source = {ast.For: "loop", ast.comprehension: "comp", ast.withitem: "with"}
+	dict_source = {
+		ast.For: "loop",
+		ast.AsyncFor: "loop",
+		ast.comprehension: "comp",
+		ast.withitem: "with",
+	}
 	cls_parent = dict_parents.get(cls_name)
 	while isinstance(cls_parent, ast.Tuple | ast.List | ast.Starred):
 		cls_parent = dict_parents.get(cls_parent)
@@ -664,13 +706,19 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 		``(lineno, name, scope_kind, source)`` per finding.
 	"""
 	try:
-		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"), filename=str(path_file))
+		str_src = path_file.read_text(encoding="utf-8")
+		cls_tree = ast.parse(str_src, filename=str(path_file))
+	except OSError:
+		return [(0, "<unreadable>", "module", "io")]
 	except (SyntaxError, UnicodeDecodeError, ValueError):
 		return [(0, "<unparsable>", "module", "syntax")]
 	dict_imports = import_map(cls_tree)
+	list_lines = str_src.splitlines()
 	list_found = []
 	for str_name, int_line, str_source, cls_node, dict_parents in binding_sites(cls_tree):
 		if has_prefix(str_name, tuple_prefixes):
+			continue
+		if int_line <= len(list_lines) and RE_OPT_OUT.search(list_lines[int_line - 1]):
 			continue
 		if is_exempt(
 			str_name, str_source, cls_node, dict_parents, path_file, dict_imports, tuple_fixtures
@@ -699,7 +747,7 @@ def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
 	"""
 	try:
 		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-	except (SyntaxError, UnicodeDecodeError, ValueError):
+	except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
 		return []
 	list_found = []
 	dict_variadic = dict.fromkeys(
@@ -743,13 +791,34 @@ def python_files(list_argv: list) -> list:
 		Sorted ``.py`` paths.
 	"""
 	if list_argv:
-		return sorted(
+		list_given = [
 			pathlib.Path(str_arg).resolve() for str_arg in list_argv if str_arg.endswith(".py")
-		)
+		]
+		return sorted(path_file for path_file in list_given if in_scan_dirs(path_file))
 	list_paths = []
 	for str_dir in TUPLE_SCAN_DIRS:
 		list_paths.extend((PATH_ROOT / str_dir).rglob("*.py"))
 	return sorted(path_file for path_file in list_paths if "__pycache__" not in path_file.parts)
+
+
+def in_scan_dirs(path_file: pathlib.Path) -> bool:
+	"""Return whether an explicit file is one a full scan would also check.
+
+	Parameters
+	----------
+	path_file : pathlib.Path
+		An absolute file path.
+
+	Returns
+	-------
+	bool
+		False for a file inside the repository but outside ``TUPLE_SCAN_DIRS`` (a root
+		``conftest.py``, ``docs/``); True for any file outside the repository.
+	"""
+	str_shown = show(path_file)
+	if str_shown == str(path_file):
+		return True
+	return pathlib.Path(str_shown).parts[0] in TUPLE_SCAN_DIRS
 
 
 def area_of(path_file: pathlib.Path) -> str:
@@ -841,7 +910,7 @@ def print_mismatches(list_paths: list, tuple_prefixes: tuple) -> None:
 
 
 def reject_unknown_options(list_argv: list) -> bool:
-	"""Report any ``--option`` the script does not define, so a typo cannot start a full scan.
+	"""Report any ``-`` / ``--`` option the script does not define, so a typo cannot scan.
 
 	Parameters
 	----------
@@ -854,7 +923,7 @@ def reject_unknown_options(list_argv: list) -> bool:
 		True (after printing them to stderr) when at least one option is unknown.
 	"""
 	list_unknown = [
-		str_arg for str_arg in list_argv if str_arg.startswith("--") and str_arg not in TUPLE_FLAGS
+		str_arg for str_arg in list_argv if str_arg.startswith("-") and str_arg not in TUPLE_FLAGS
 	]
 	if list_unknown:
 		print(f"unknown option(s): {' '.join(list_unknown)}", file=sys.stderr)
@@ -878,7 +947,7 @@ def main(list_argv: list) -> int:
 	bool_mismatches = "--mismatches" in list_argv
 	if reject_unknown_options(list_argv):
 		return 2
-	list_files = [str_arg for str_arg in list_argv if not str_arg.startswith("--")]
+	list_files = [str_arg for str_arg in list_argv if not str_arg.startswith("-")]
 	tuple_prefixes = table_prefixes()
 	tuple_fixtures = () if bool_mismatches and not bool_report else pytest_fixture_registry()
 	list_paths = python_files(list_files)

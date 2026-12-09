@@ -62,6 +62,11 @@ funções `test_*`/`@fixture` em `tests/`, parâmetros de funções de hook `pyt
 `model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe, e parâmetros de
 método (não dunder) que sobrescreve um método de classe-base de terceiros.
 
+Um nome que a biblioteca publica (por exemplo o parâmetro público `date_ref`, cuja renomeação
+quebraria os consumidores) sai da guarda por linha, com motivo obrigatório, no mesmo molde do
+`# dtype-ok:`: `# prefix-ok: <motivo>`. Atributos de instância (`self.x = ...`) não são
+verificados.
+
 ⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) e a
 resolução das classes-base importam o que está instalado no interpretador. Rode a guarda no
 ambiente do Poetry (`poetry run`, ou `language: system` no pre-commit), nunca num venv

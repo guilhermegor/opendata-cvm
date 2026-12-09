@@ -395,3 +395,116 @@ def test_report_never_fails(tmp_path: Path) -> None:
 	path_file = tmp_path / "m.py"
 	path_file.write_text("x = 1\n", encoding="utf-8")
 	assert cls_ctp.main(["--report", str(path_file)]) == 0
+
+
+def _fake_plugin(path_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Create ``plug411/`` with ``__init__`` and ``plugin.py`` and put it on ``sys.path``."""
+	path_pkg = path_tmp / "plug411"
+	path_pkg.mkdir()
+	(path_pkg / "__init__.py").write_text("", encoding="utf-8")
+	(path_pkg / "plugin.py").write_text("", encoding="utf-8")
+	monkeypatch.syspath_prepend(str(path_tmp))
+
+
+def test_entry_point_submodule_resolves_to_its_own_file(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""``pkg.plugin`` contributes its own file, not every ``@fixture`` in ``pkg``."""
+	_fake_plugin(tmp_path, monkeypatch)
+	assert cls_ctp.entry_point_path("plug411.plugin") == tmp_path / "plug411" / "plugin.py"
+
+
+def test_entry_point_package_resolves_to_its_directory(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A package entry point keeps its fixtures in sibling modules, so the directory is parsed."""
+	_fake_plugin(tmp_path, monkeypatch)
+	assert cls_ctp.entry_point_path("plug411") == tmp_path / "plug411"
+
+
+def test_registry_is_cached() -> None:
+	"""The registry is built once per process, not once per ``main`` call."""
+	assert cls_ctp.pytest_fixture_registry() is cls_ctp.pytest_fixture_registry()
+
+
+def test_plain_dotted_import_maps_to_its_top_level_package() -> None:
+	"""``import a.b`` binds ``a``, so ``a.Base`` must resolve against ``a``, not ``a.b``."""
+	import ast
+
+	dict_map = cls_ctp.import_map(ast.parse("import os.path\n"))
+	assert dict_map["os"] == ("os", "")
+
+
+def test_aliased_dotted_import_keeps_the_full_module() -> None:
+	"""Control: ``import a.b as x`` binds ``x`` to ``a.b``."""
+	import ast
+
+	assert cls_ctp.import_map(ast.parse("import os.path as p\n"))["p"] == ("os.path", "")
+
+
+def test_tests_and_bin_modules_are_first_party() -> None:
+	"""``tests`` and the sibling ``bin`` scripts are never imported to resolve a base."""
+	tuple_local = cls_ctp.local_packages(cls_ctp.PATH_ROOT)
+	assert {"tests", "check_type_prefix"} <= set(tuple_local)
+
+
+def test_external_base_survives_system_exit_at_import(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A module that calls ``sys.exit`` when imported does not crash the guard."""
+	import ast
+
+	(tmp_path / "exits_411.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+	monkeypatch.syspath_prepend(str(tmp_path))
+	cls_base = ast.parse("class A(Base): pass").body[0].bases[0]
+	assert cls_ctp.external_base(cls_base, {"Base": ("exits_411", "Base")}) is None
+
+
+def test_unreadable_file_is_a_finding_not_a_crash(tmp_path: Path) -> None:
+	"""A missing file yields a finding instead of a traceback."""
+	list_found = cls_ctp.file_findings(tmp_path / "missing.py", TUPLE_PREFIXES, ())
+	assert [tuple_item[1] for tuple_item in list_found] == ["<unreadable>"]
+
+
+@pytest.mark.parametrize("str_flag", ["-h", "-x"])
+def test_single_dash_token_is_rejected(str_flag: str) -> None:
+	"""Only ``--`` options were rejected; ``-h`` used to pass as a filename."""
+	assert cls_ctp.main([str_flag]) == 2
+
+
+def test_explicit_file_outside_the_scan_dirs_is_skipped() -> None:
+	"""A root ``conftest.py`` is outside ``TUPLE_SCAN_DIRS``, so an explicit run skips it too."""
+	list_paths = cls_ctp.python_files([str(cls_ctp.PATH_ROOT / "conftest.py")])
+	assert list_paths == []
+
+
+def test_async_for_target_is_labelled_loop(tmp_path: Path) -> None:
+	"""``async for`` targets are loop bindings, not plain assignments."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("async def int_f(list_x):\n\tasync for x in list_x:\n\t\tpass\n")
+	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	assert [tuple_item[3] for tuple_item in list_found] == ["loop"]
+
+
+def test_fixture_alias_is_read_only_from_the_fixture_decorator() -> None:
+	"""``name=`` on an unrelated decorator is not the fixture's public name."""
+	import ast
+
+	cls_func = ast.parse("@other(name='x')\n@fixture\ndef real(): pass").body[0]
+	assert cls_ctp.fixture_public_name(cls_func) == "real"
+
+
+def test_prefix_ok_marker_with_a_reason_exempts_the_line(tmp_path: Path) -> None:
+	"""A public keyword the library publishes can opt out per line, with a reason."""
+	str_src = "def int_f(date_ref):  # prefix-ok: public keyword of the published API\n\tpass\n"
+	assert _names(tmp_path, str_src) == []
+
+
+def test_prefix_ok_marker_without_a_reason_does_not_exempt(tmp_path: Path) -> None:
+	"""Negative control: the marker must carry a reason, as ``dtype-ok:`` does."""
+	assert _names(tmp_path, "def int_f(date_ref):  # prefix-ok:\n\tpass\n") == ["date_ref"]
+
+
+def test_line_without_the_marker_is_still_flagged(tmp_path: Path) -> None:
+	"""Negative control: the exemption is line-scoped."""
+	assert _names(tmp_path, "def int_f(date_ref):\n\tpass\n") == ["date_ref"]
