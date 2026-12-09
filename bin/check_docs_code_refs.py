@@ -70,18 +70,6 @@ PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 TUPLE_SKIP_DIRS = ("__pycache__", ".git", ".mypy_cache", ".pytest_cache", ".ruff_cache")
 
-_TUPLE_KNOWN_LAYER_NAMES = (
-    "app",
-    "capabilities",
-    "chassis",
-    "config",
-    "controller",
-    "core",
-    "model",
-    "utils",
-    "view",
-)
-
 _RE_FENCE_OPEN = re.compile(r"^(\s*)(```|~~~)\s*(?:python|py)(?:\s.*)?$")
 _RE_ESCAPE_HATCH = re.compile(r"^\s*<!--\s*docs-refs-ok:\s*(\S.*?)\s*-->\s*$")
 _RE_ABS_IMPORT = re.compile(r"^from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+(.+)$")
@@ -126,16 +114,17 @@ def in_scope_roots(path_src: pathlib.Path) -> set[str]:
     Returns
     -------
     set of str
-        The real first-party directories under ``src/`` unioned with
-        :data:`_TUPLE_KNOWN_LAYER_NAMES` — but only when ``src/`` genuinely exists.
-        Empty when it does not: with nothing to resolve against, every candidate would
+        The real first-party directories under ``src/`` — never a static list of
+        template layer names (``utils``, ``config``, ...): a name with no directory here
+        can only fail "module not found", which is noise, not a finding. Empty when
+        ``src/`` does not exist: with nothing to resolve against, every candidate would
         fail identically regardless of the static list, which is noise, not a finding
         (the same reasoning `lint_deps.sh`/deptry documents for its own BlueprintX-side
         skip).
     """
     if not path_src.is_dir():
         return set()
-    return first_party_roots(path_src) | set(_TUPLE_KNOWN_LAYER_NAMES)
+    return first_party_roots(path_src)
 
 
 def resolve_module(path_src: pathlib.Path, str_module: str) -> pathlib.Path | None:
@@ -317,7 +306,7 @@ def parse_names(str_names: str) -> list[str]:
         Imported names with ``as`` aliases, a trailing comma and any inline comment
         stripped; ``*`` dropped.
     """
-    str_clean = strip_inline_comment(str_names).strip()
+    str_clean = strip_inline_comment(str_names).replace("\\", " ").strip()
     if str_clean.startswith("("):
         str_clean = str_clean[1:]
     if str_clean.endswith(")"):
@@ -547,6 +536,46 @@ def scan_file(
 _INT_FLAG_WITH_VALUE = 2
 
 
+def has_unknown_argument(list_argv: list) -> bool:
+    """Return whether ``list_argv`` holds anything but an optional ``--root <dir>``.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        The command-line arguments after the script name.
+
+    Returns
+    -------
+    bool
+        ``True`` for a mistyped flag or a surplus argument, which ``main`` rejects with exit 2
+        rather than silently scanning this script's own tree.
+    """
+    return list_argv[:1] not in ([], ["--root"]) or len(list_argv) > _INT_FLAG_WITH_VALUE
+
+
+def argv_problem(list_argv: list) -> tuple[int, str]:
+    """Return the exit code and message for a bad command line, or ``(0, "")``.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        The command-line arguments after the script name.
+
+    Returns
+    -------
+    tuple of (int, str)
+        ``2`` for an unknown argument, ``1`` for a ``--root`` with no directory or one that
+        is not a directory, ``0`` with an empty message when the arguments are usable.
+    """
+    if has_unknown_argument(list_argv):
+        return 2, f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted"
+    if list_argv and len(list_argv) < _INT_FLAG_WITH_VALUE:
+        return 1, "FAIL: --root needs a directory"
+    if list_argv and not pathlib.Path(list_argv[1]).is_dir():
+        return 1, f"FAIL: --root {list_argv[1]} is not a directory"
+    return 0, ""
+
+
 def main(list_argv: list) -> int:
     """Resolve every in-scope docs import against the project's ``src/`` tree.
 
@@ -559,17 +588,16 @@ def main(list_argv: list) -> int:
     -------
     int
         0 when the docs check out (or the project ships no docs at all, or no in-scope
-        import statement, both legitimate — see the module docstring), 1 on any finding.
+        import statement, both legitimate — see the module docstring), 1 on any finding,
+        2 on an unknown argument.
     """
     global PATH_ROOT  # noqa: PLW0603 — same documented seam as check_function_length.py
-    if list_argv[:1] == ["--root"]:
-        if len(list_argv) < _INT_FLAG_WITH_VALUE:
-            print("FAIL: --root needs a directory")
-            return 1
+    int_rc, str_message = argv_problem(list_argv)
+    if int_rc:
+        print(str_message)
+        return int_rc
+    if list_argv:
         PATH_ROOT = pathlib.Path(list_argv[1]).resolve()
-        if not PATH_ROOT.is_dir():
-            print(f"FAIL: --root {list_argv[1]} is not a directory")
-            return 1
 
     list_docs = doc_files(PATH_ROOT)
     if not list_docs:

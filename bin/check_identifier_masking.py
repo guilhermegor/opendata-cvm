@@ -193,7 +193,10 @@ def _sql_file_problems(path_file: pathlib.Path) -> list[str]:
     list of str
         Human-readable findings; empty when the file complies.
     """
-    str_text = path_file.read_text(encoding="utf-8")
+    try:
+        str_text = path_file.read_text(encoding="utf-8")
+    except UnicodeDecodeError as cls_exc:
+        return [f"{path_file}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
     list_lines = str_text.splitlines()
     list_problems: list[str] = []
     for int_line, str_value in _text_problems(str_text, path_file, 1):
@@ -407,12 +410,12 @@ def _keyword_problems(
     """
     list_problems: list[str] = []
     list_keywords = [
-        cls_kw
+        (cls_call, cls_kw)
         for cls_call in ast.walk(cls_tree)
         if isinstance(cls_call, ast.Call) and not _is_unmask_call(cls_call)
         for cls_kw in cls_call.keywords
     ]
-    for cls_node in list_keywords:
+    for cls_call, cls_node in list_keywords:
         if cls_node.arg is None or not _RE_IDENT_NAME.search(cls_node.arg):
             continue
         cls_value = cls_node.value
@@ -420,7 +423,7 @@ def _keyword_problems(
             continue
         if not _is_masked_value(cls_value.value):
             continue
-        if _line_allowed(list_lines, cls_value.lineno):
+        if _span_allowed(list_lines, cls_call):
             continue
         list_problems.append(_mask_message(path_file, cls_value.lineno, cls_value.value))
     return list_problems
@@ -439,7 +442,10 @@ def check_python_file(path_file: pathlib.Path) -> list[str]:
     list of str
         Human-readable findings; empty when the file complies.
     """
-    str_source = path_file.read_text(encoding="utf-8")
+    try:
+        str_source = path_file.read_text(encoding="utf-8")
+    except UnicodeDecodeError as cls_exc:
+        return [f"{path_file}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
     try:
         cls_tree = ast.parse(str_source)
     except SyntaxError as cls_exc:

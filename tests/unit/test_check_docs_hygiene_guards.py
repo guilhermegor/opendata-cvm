@@ -324,3 +324,39 @@ def test_identifier_masking_honours_the_hatch_on_any_line_of_a_comparison(
 	str_src = 'ok = (\n\trow.cpf\n\t== "123.456.789-01"  # identifier-mask-ok: fixture\n)\n'
 	(tmp_path / "src" / "m.py").write_text(str_src, encoding="utf-8")
 	assert mask.main(["--root", str(tmp_path)]) == 0
+
+
+def test_docs_code_refs_ignores_template_layer_names_absent_here(tmp_path: Path) -> None:
+	"""``from utils.x import y`` is out of scope when this project has no ``src/utils``."""
+	path_root = _project(tmp_path, "```python\nfrom utils.helpers import thing\n```\n")
+	assert refs.main(["--root", str(path_root)]) == 0
+
+
+def test_docs_code_refs_drops_a_backslash_continuation() -> None:
+	"""A trailing backslash is line continuation, never an imported name."""
+	assert refs.parse_names("thing, \\") == ["thing"]
+
+
+@pytest.mark.parametrize("str_guard", ["refs", "gap"])
+@pytest.mark.parametrize("list_argv", [["--rooot", "x"], ["--root", "x", "extra"], ["-v"]])
+def test_docs_guards_reject_an_unknown_argument(list_argv: list[str], str_guard: str) -> None:
+	"""A mistyped flag exits 2 instead of silently scanning the script's own tree."""
+	assert {"refs": refs, "gap": gap}[str_guard].main(list_argv) == 2
+
+
+def test_identifier_masking_honours_the_hatch_on_any_line_of_a_keyword_call(
+	tmp_path: Path,
+) -> None:
+	"""A marker on the closing line of a multi-line call exempts its keyword argument."""
+	(tmp_path / "src").mkdir()
+	str_src = 'q.filter_by(\n\tcpf="123.456.789-01",\n)  # identifier-mask-ok: fixture\n'
+	(tmp_path / "src" / "m.py").write_text(str_src, encoding="utf-8")
+	assert mask.main(["--root", str(tmp_path)]) == 0
+
+
+@pytest.mark.parametrize("str_name", ["m.py", "q.sql"])
+def test_identifier_masking_reports_a_non_utf8_file(tmp_path: Path, str_name: str) -> None:
+	"""An ISO-8859-1 source is a finding, not a traceback."""
+	(tmp_path / "src").mkdir()
+	(tmp_path / "src" / str_name).write_bytes("x = 'São'\n".encode("iso-8859-1"))
+	assert mask.main(["--root", str(tmp_path)]) == 1

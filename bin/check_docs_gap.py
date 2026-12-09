@@ -368,6 +368,44 @@ def check_claude_index(
 _INT_FLAG_WITH_VALUE = 2
 
 
+def has_unknown_argument(list_argv: list) -> bool:
+    """Return whether ``list_argv`` holds anything but an optional ``--root <dir>``.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        The command-line arguments after the script name.
+
+    Returns
+    -------
+    bool
+        ``True`` for a mistyped flag or a surplus argument, which ``main`` rejects with exit 2
+        rather than silently scanning this script's own tree.
+    """
+    return list_argv[:1] not in ([], ["--root"]) or len(list_argv) > _INT_FLAG_WITH_VALUE
+
+
+def argv_problem(list_argv: list) -> tuple[int, str]:
+    """Return the exit code and message for a bad command line, or ``(0, "")``.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        The command-line arguments after the script name.
+
+    Returns
+    -------
+    tuple of (int, str)
+        ``2`` for an unknown argument, ``1`` for a ``--root`` with no directory, ``0`` with
+        an empty message when the arguments are usable.
+    """
+    if has_unknown_argument(list_argv):
+        return 2, f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted"
+    if list_argv and len(list_argv) < _INT_FLAG_WITH_VALUE:
+        return 1, "no directory given for --root"
+    return 0, ""
+
+
 def main(list_argv: list) -> int:
     """Run both layers over the project's docs directory; return 1 on any violation.
 
@@ -380,13 +418,15 @@ def main(list_argv: list) -> int:
     Returns
     -------
     int
-        0 when no orphan page and (if applicable) no index drift was found, 1 otherwise.
+        0 when no orphan page and (if applicable) no index drift was found, 1 otherwise,
+        2 on an unknown argument.
     """
     global PATH_ROOT  # noqa: PLW0603 — same documented seam as check_docs_code_refs.py
-    if list_argv[:1] == ["--root"]:
-        if len(list_argv) < _INT_FLAG_WITH_VALUE:
-            print("no directory given for --root", file=sys.stderr)
-            return 1
+    int_rc, str_message = argv_problem(list_argv)
+    if int_rc:
+        print(str_message, file=sys.stderr)
+        return int_rc
+    if list_argv:
         PATH_ROOT = pathlib.Path(list_argv[1]).resolve()
 
     dict_mkdocs = load_mkdocs(PATH_ROOT / "mkdocs.yml")

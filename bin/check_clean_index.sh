@@ -10,8 +10,14 @@ main() {
 		return 0
 	fi
 
-	if git diff --cached --quiet; then
+	local int_rc=0
+	git diff --cached --quiet || int_rc=$?
+	if [[ "$int_rc" -eq 0 ]]; then
 		return 0
+	fi
+	if [[ "$int_rc" -ne 1 ]]; then
+		print_status "error" "Push blocked: 'git diff --cached' failed (exit $int_rc) - the index could not be read."
+		return 1
 	fi
 
 	print_status "error" "Push blocked: the index is not empty (staged changes with no commit)."
