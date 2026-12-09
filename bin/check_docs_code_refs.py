@@ -82,8 +82,7 @@ _TUPLE_KNOWN_LAYER_NAMES = (
     "view",
 )
 
-_RE_FENCE_OPEN = re.compile(r"^```python\s*$")
-_RE_FENCE_CLOSE = re.compile(r"^```\s*$")
+_RE_FENCE_OPEN = re.compile(r"^(\s*)(```|~~~)\s*(?:python|py)(?:\s.*)?$")
 _RE_ESCAPE_HATCH = re.compile(r"^\s*<!--\s*docs-refs-ok:\s*(\S.*?)\s*-->\s*$")
 _RE_ABS_IMPORT = re.compile(r"^from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+(.+)$")
 
@@ -207,10 +206,44 @@ def _bound_names(cls_node: ast.stmt) -> set[str]:
     if isinstance(cls_node, ast.ImportFrom):
         return {cls_alias.asname or cls_alias.name for cls_alias in cls_node.names}
     if isinstance(cls_node, ast.Assign):
-        return {cls_t.id for cls_t in cls_node.targets if isinstance(cls_t, ast.Name)}
+        return {
+            cls_n.id
+            for cls_t in cls_node.targets
+            for cls_n in ast.walk(cls_t)
+            if isinstance(cls_n, ast.Name)
+        }
     if isinstance(cls_node, ast.AnnAssign) and isinstance(cls_node.target, ast.Name):
         return {cls_node.target.id}
     return set()
+
+
+def _flatten_blocks(list_body: list[ast.stmt]) -> list[ast.stmt]:
+    """Return the statements of a module body, descending into ``if``/``try``/``with`` blocks.
+
+    Parameters
+    ----------
+    list_body : list of ast.stmt
+        The statements to flatten.
+
+    Returns
+    -------
+    list of ast.stmt
+        The statements themselves plus those nested in top-level conditionals, so an optional
+        import fallback or a ``TYPE_CHECKING`` import counts as a binding.
+    """
+    list_flat: list[ast.stmt] = []
+    for cls_node in list_body:
+        list_flat.append(cls_node)
+        if isinstance(cls_node, ast.If | ast.With):
+            list_flat += _flatten_blocks(cls_node.body + getattr(cls_node, "orelse", []))
+        elif isinstance(cls_node, ast.Try):
+            list_flat += _flatten_blocks(
+                cls_node.body
+                + [s for h in cls_node.handlers for s in h.body]
+                + cls_node.orelse
+                + cls_node.finalbody
+            )
+    return list_flat
 
 
 def defined_names(path_module: pathlib.Path) -> set[str] | None:
@@ -238,7 +271,7 @@ def defined_names(path_module: pathlib.Path) -> set[str] | None:
         return None
 
     set_names: set[str] = set()
-    for cls_node in cls_tree.body:
+    for cls_node in _flatten_blocks(cls_tree.body):
         set_names |= _bound_names(cls_node)
     if "*" in set_names:
         for cls_node in cls_tree.body:
@@ -321,10 +354,15 @@ def fenced_python_blocks(path_md: pathlib.Path) -> list[tuple[int, list[str], bo
         if _RE_ESCAPE_HATCH.match(str_line):
             bool_exempt_next = True
         elif _RE_FENCE_OPEN.match(str_line):
+            str_indent, str_marker = _RE_FENCE_OPEN.match(str_line).groups()
             int_j = int_i + 1
-            while int_j < len(list_lines) and not _RE_FENCE_CLOSE.match(list_lines[int_j]):
+            while int_j < len(list_lines) and list_lines[int_j].strip() != str_marker:
                 int_j += 1
-            list_blocks.append((int_i + 2, list_lines[int_i + 1 : int_j], bool_exempt_next))
+            list_body = [
+                str_body[len(str_indent) :] if str_body.startswith(str_indent) else str_body
+                for str_body in list_lines[int_i + 1 : int_j]
+            ]
+            list_blocks.append((int_i + 2, list_body, bool_exempt_next))
             bool_exempt_next = False
             int_i = int_j
         elif str_line.strip():

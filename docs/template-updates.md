@@ -185,6 +185,6 @@ gates, descrita em `.github/CLAUDE.md`).
 
 | Issue | O que veio do template |
 |---|---|
-| #294 | guards de qualidade de código e de testes, com o catraca `bin/quality_ratchet.py` |
+| #294 | guards de qualidade de código e de testes, com a catraca `bin/quality_ratchet.py` |
 | #295 | guards de documentação (`check_docs_code_refs.py`, `check_docs_gap.py`), de higiene (`check_identifier_masking.py`, `check_clean_index.sh`, `check_secrets.sh`) e o workflow `secret_scan.yaml` |
 | #296 | workflows de revisão (`review_threads`, `review_retry`, `coderabbit_trigger`) |

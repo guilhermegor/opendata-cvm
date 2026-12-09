@@ -114,6 +114,45 @@ def test_identifier_masking_rejects_a_masked_literal(
 	assert mask.main() == 1
 
 
+@pytest.mark.parametrize(
+	"str_doc",
+	[
+		"~~~python\nfrom pkg.gone import x\n~~~\n",
+		"```py\nfrom pkg.gone import x\n```\n",
+		'```python title="a"\nfrom pkg.gone import x\n```\n',
+		"- item\n\n    ```python\n    from pkg.gone import x\n    ```\n",
+	],
+)
+def test_docs_code_refs_checks_every_fence_shape(tmp_path: Path, str_doc: str) -> None:
+	"""Tilde, ``py``, attributed and indented fences are scanned, not skipped."""
+	assert refs.main(["--root", str(_project(tmp_path, str_doc))]) == 1
+
+
+def test_docs_code_refs_sees_unpacked_and_conditional_bindings(tmp_path: Path) -> None:
+	"""A name bound by tuple unpacking or inside ``try`` is a defined name."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import a, b, c\n```\n")
+	str_src = "a, b = 1, 2\ntry:\n\tc = 3\nexcept ImportError:\n\tc = 4\n"
+	(path_root / "src" / "pkg" / "real.py").write_text(str_src, encoding="utf-8")
+	assert refs.main(["--root", str(path_root)]) == 0
+
+
+@pytest.mark.parametrize(
+	"str_line",
+	[
+		'x = df["CNPJ_FUNDO"] == "12.345.678/0001-95"\n',
+		'x = df.cnpj != "12.345.678/0001-95"\n',
+		"q = \"WHERE cnpj <> '12.345.678/0001-95'\"\n",
+	],
+)
+def test_identifier_masking_catches_subscript_and_negated_forms(
+	tmp_path: Path, str_line: str
+) -> None:
+	"""``df["col"]``, ``!=`` and SQL ``<>`` comparisons are flagged like ``==``."""
+	(tmp_path / "src").mkdir()
+	(tmp_path / "src" / "m.py").write_text(str_line, encoding="utf-8")
+	assert mask.main(["--root", str(tmp_path)]) == 1
+
+
 def test_identifier_masking_fails_when_src_is_missing(tmp_path: Path) -> None:
 	"""A wrong working directory must not read as a pass."""
 	assert mask.main(["--root", str(tmp_path)]) == 1

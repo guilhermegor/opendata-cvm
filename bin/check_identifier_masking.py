@@ -5,10 +5,12 @@ its own file per the issue's own instruction ("ship one per PR"; the sibling gat
 docstring lists this as explicitly out of its scope, with its own false-positive shape).
 
 **The failure mode**: a masked CPF/CNPJ literal (``"123.456.789-01"``) compared against a
-``cpf``/``cnpj`` column matches **zero rows and raises nothing** — not an error, an empty
+``cpf``/``cnpj`` column that stores the UNMASKED value matches **zero rows and raises nothing** — not an error, an empty
 result that reads as "no such customer". ``opendata_cvm._internal.utils.br_identifiers`` ships
 ``unmask_cpf``/``unmask_cnpj`` for exactly this; the gate catches the case where a masked
-literal reaches a comparison without going through them.
+literal reaches a comparison without going through them. Some CVM columns are published
+masked and returned as published (e.g. ``pj.CNPJ``); comparing those with a masked literal is
+correct and takes the reasoned ``identifier-mask-ok`` escape hatch.
 
 **Scope, deliberately narrow** (per the issue's own warning not to build the registry
 first): CPF and CNPJ only — the two identifiers this codebase actually has ``unmask_*``
@@ -60,7 +62,7 @@ _RE_MASKED_CNPJ = re.compile(
 )
 
 _RE_TEXT_COMPARE = re.compile(
-    r"\b(\w*(?:cpf|cnpj)\w*)[\"`]?\s*(?:==|=)\s*['\"]([0-9A-Za-z./-]+)['\"]", re.IGNORECASE
+    r"\b(\w*(?:cpf|cnpj)\w*)[\"`]?\s*(?:==|!=|<>|=)\s*['\"]([0-9A-Za-z./-]+)['\"]", re.IGNORECASE
 )
 _RE_IDENT_NAME = re.compile(r"cpf|cnpj", re.IGNORECASE)
 
@@ -247,7 +249,7 @@ def _string_literal_problems(
 
 
 def _orm_name(cls_node: ast.expr) -> str | None:
-    """Return the identifier name of an ``Attribute`` or ``Name`` node, else ``None``.
+    """Return the identifier name of an ``Attribute``, ``Name`` or ``df["col"]`` node, else ``None``.
 
     Parameters
     ----------
@@ -257,10 +259,12 @@ def _orm_name(cls_node: ast.expr) -> str | None:
     Returns
     -------
     str or None
-        ``cls_node.attr``/``cls_node.id``, or ``None`` when neither applies.
+        ``cls_node.attr``/``cls_node.id``/the constant subscript key, or ``None`` otherwise.
     """
     if isinstance(cls_node, ast.Attribute):
         return cls_node.attr
+    if isinstance(cls_node, ast.Subscript) and isinstance(cls_node.slice, ast.Constant):
+        return str(cls_node.slice.value)
     if isinstance(cls_node, ast.Name):
         return cls_node.id
     return None
