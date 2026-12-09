@@ -7,3 +7,4 @@ Branch: `refactor/422-unreachable-seams` · Issue: #422 · PATCH
 - [x] `logs` / `logs_emitter`: delete, no importer; `retry/log_emitter` is the live seam
 - [x] drop baseline entries and stale doc cites
 - [x] full unit suite green (4321 passed)
+- [x] review: drop stale logs/text/LogsEmitter references (CodeRabbit)

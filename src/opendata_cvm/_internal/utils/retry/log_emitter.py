@@ -14,7 +14,7 @@ class LogEmitter(metaclass=TypeChecker):
 	"""Sink the retry executors write each retry warning to (injectable).
 
 	The default implementation forwards to a standard-library :class:`logging.Logger`. A
-	caller that wants richer routing (e.g. the project's ``utils.logs`` formatting) injects
+	caller that wants richer routing (its own formatting or handlers) injects
 	its own :class:`LogEmitter` subclass — the retry seam then depends only on the
 	``log_message`` method, never on any concrete logging module, so it stays
 	dependency-free for a distributable library.

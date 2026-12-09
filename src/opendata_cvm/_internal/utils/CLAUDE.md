@@ -8,12 +8,10 @@ core, never `_internal.utils`.
 
 **A distributable library must not hard-wire a logging backend.** Any module here that needs
 to log should accept a logger as an **injected collaborator** (with a stdlib default), rather
-than `import`ing a concrete logging module (e.g. `logs.py`). That keeps each seam usable on
+than `import`ing a concrete logging module. That keeps each seam usable on
 its own — a consumer can drop it into their project without dragging in this library's logging
-choices — and keeps the dependency graph flat.
-
-`logs.py` (the in-repo `CreateLog` / `log_message` helper) is therefore **opt-in** at scaffold
-time. Even when present, prefer to inject it rather than import it directly.
+choices — and keeps the dependency graph flat. (The template's `logs.py` helper was removed in
+#422: nothing here imported it.)
 
 ### Reference implementation — `retry/log_emitter.py`
 
@@ -41,15 +39,14 @@ def do_work(..., cls_logger: LogEmitter | None = None) -> None:
     cls_emitter.log_message("something happened", "warning")
 ```
 
-- **Default = no injection needed.** Calling `do_work(...)` logs to stdlib; no import of
-  `logs.py`.
-- **Customise by injecting.** A caller that wants this project's `logs.py` formatting subclasses
+- **Default = no injection needed.** Calling `do_work(...)` logs to stdlib; nothing else is
+  imported.
+- **Customise by injecting.** A caller that wants its own formatting or routing subclasses
   `LogEmitter` (or passes a compatible object) and injects it — `do_work` never changes.
 - **The contract is the `log_message(str_message, str_level)` method**, nothing more. Keep any
   alternative emitter structurally conformant so swapping backends never touches the seam.
 
-Apply the same shape to any new helper that logs. If you opted `logs.py` in, wrap it in a
-`LogEmitter` subclass at the call site.
+Apply the same shape to any new helper that logs.
 
 ## Deliberate deviations from the BlueprintX template (reconciled in #370)
 
@@ -77,13 +74,15 @@ repo-specific decision.
 - **`http_downloader.py`** — `download_file(..., retry_policy=)` with a 5-attempt capped
   default tuned for the CVM portal; the template hard-wires a 3-attempt decorator.
 - **`raw_workspace.py`** — richer docstring (why bronze retention matters, S3 upgrade path).
-- **`br_identifiers.py`, `text.py`, `retry/backoff.py`, `retry/_schedule.py`** —
+- **`br_identifiers.py`, `retry/backoff.py`, `retry/_schedule.py`** —
   behaviour-identical to the template apart from refactors into smaller helpers and the
   `TYPE_CHECKING` type-only stub for `type_checker`/`TypeChecker`; the repo imports the
   engine directly. **Taken:** `RetryPolicy` rejects negative or non-finite waits.
-- **`zip_extractor.py`, `logs.py`** — template factors out a `_require_zip` guard and a
-  `_close_handlers` helper. Deferred: both lower/raise a ratcheted complexity baseline in
-  `bin/quality_baseline.txt`. **Taken:** `find_member` lists the available members.
+- **`zip_extractor.py`** — template factors out a `_require_zip` guard. Deferred: it
+  lowers/raises a ratcheted complexity baseline in `bin/quality_baseline.txt`. **Taken:**
+  `find_member` lists the available members.
+- **Removed in #422:** `logs.py`, `logs_emitter.py` and `text.py` — template helpers no
+  module imported. A template sync must not bring them back unless a caller needs them.
 - **Repo-only modules (keep):** `introspection`, `meta_parser`;
   `config/ports/ingestion_reader` replaces the template's `example_port`. (`atomic_write`,
   `xml_fields`, `inr_mensal_fields` and `config/schemas/` left with the submission section,
