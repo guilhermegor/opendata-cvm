@@ -141,10 +141,12 @@ def _mask_message(path_file: pathlib.Path, int_line: int, str_value: str) -> str
     """
     return (
         f"{path_file}:{int_line}: masked identifier literal '{str_value}' compared "
-        f"directly - a masked CPF/CNPJ never equals the unmasked value stored in the "
-        f"column, so this matches ZERO rows and raises nothing. Pass it through "
-        f"unmask_cpf()/unmask_cnpj() (opendata_cvm._internal.utils.br_identifiers) first, or if this "
-        f"is deliberate, annotate the line: # {_ALLOW_MARKER} <reason>"
+        f"directly - the literal's form must match the column's published form, or the "
+        f"comparison matches ZERO rows and raises nothing. For a column stored unmasked, "
+        f"pass it through unmask_cpf()/unmask_cnpj() "
+        f"(opendata_cvm._internal.utils.br_identifiers) first. For a column CVM publishes "
+        f"masked (e.g. pj.CNPJ), the masked literal is correct: annotate the line "
+        f"# {_ALLOW_MARKER} <reason>"
     )
 
 
