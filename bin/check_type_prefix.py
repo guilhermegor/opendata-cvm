@@ -940,7 +940,7 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 
 
 def module_statements(cls_tree: ast.Module) -> list:
-	"""List the statements that run at module scope, descending into ``if``/``try``/``with``.
+	"""List, in source order, the nodes that bind names at module scope.
 
 	Parameters
 	----------
@@ -949,56 +949,138 @@ def module_statements(cls_tree: ast.Module) -> list:
 
 	Returns
 	-------
-	list of ast.stmt
+	list of ast.AST
 		Every statement not nested in a function or class body (the ``def``/``class`` itself
-		is included).
+		is included), descending into ``if``/``try``/``with``/``for``/``while``/``match``, plus
+		the ``except`` handlers and ``match`` cases, which bind names without being statements.
 	"""
 	list_found = []
 	list_stack = list(reversed(cls_tree.body))
 	while list_stack:
-		cls_stmt = list_stack.pop()
-		list_found.append(cls_stmt)
-		if isinstance(cls_stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+		cls_node = list_stack.pop()
+		list_found.append(cls_node)
+		if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
 			continue
-		for cls_child in ast.iter_child_nodes(cls_stmt):
-			if isinstance(cls_child, ast.stmt):
-				list_stack.append(cls_child)
-			elif isinstance(cls_child, ast.ExceptHandler):
-				list_stack.extend(cls_child.body)
+		list_children = []
+		for cls_child in ast.iter_child_nodes(cls_node):
+			if isinstance(cls_child, ast.stmt | ast.ExceptHandler | ast.match_case):
+				list_children.append(cls_child)
+		list_stack.extend(reversed(list_children))
+		if isinstance(cls_node, ast.ExceptHandler | ast.match_case):
+			list_stack.extend(reversed(cls_node.body))
 	return list_found
 
 
-def module_level_names(cls_tree: ast.Module) -> list:
-	"""List the names a module's top level defines by ``def``, ``class`` or assignment.
+def own_nodes(cls_root: ast.AST) -> list:
+	"""List the expression-level nodes a statement evaluates itself.
 
 	Parameters
 	----------
-	cls_tree : ast.Module
-		A parsed source file.
+	cls_root : ast.AST
+		A module-scope statement, handler or ``match`` case.
+
+	Returns
+	-------
+	list of ast.AST
+		Descendants, minus nested statements (listed on their own), lambdas and comprehensions
+		(their targets live in their own scope).
+	"""
+	list_found = []
+	list_stack = list(ast.iter_child_nodes(cls_root))
+	while list_stack:
+		cls_node = list_stack.pop()
+		if isinstance(
+			cls_node,
+			(ast.stmt, ast.Lambda, ast.ExceptHandler, ast.match_case, *TUPLE_COMPREHENSIONS),
+		):
+			continue
+		list_found.append(cls_node)
+		list_stack.extend(ast.iter_child_nodes(cls_node))
+	return list_found
+
+
+def bound_name(cls_node: ast.AST) -> str | None:
+	"""Return the name an expression-level node binds or deletes, if any.
+
+	Parameters
+	----------
+	cls_node : ast.AST
+		A node from ``own_nodes``.
+
+	Returns
+	-------
+	str or None
+		The identifier for a stored or deleted ``Name`` (assignment, ``for``, ``with ... as``,
+		walrus, ``del``) and for a ``match`` capture; otherwise ``None``.
+	"""
+	if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store | ast.Del):
+		return cls_node.id
+	if isinstance(cls_node, ast.MatchAs | ast.MatchStar):
+		return cls_node.name
+	return cls_node.rest if isinstance(cls_node, ast.MatchMapping) else None
+
+
+def statement_bindings(cls_node: ast.AST) -> list:
+	"""List the names one module-scope node binds or deletes.
+
+	Parameters
+	----------
+	cls_node : ast.AST
+		A node from ``module_statements``.
 
 	Returns
 	-------
 	list of str
-		Names a top-level statement rebinds, so an imported factory they shadow is no longer one.
+		``def``/``class`` names, import aliases, ``except ... as`` names, and every stored or
+		deleted name of the statement's own expressions.
 	"""
-	list_names = []
-	for cls_stmt in module_statements(cls_tree):
-		if isinstance(cls_stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-			list_names.append(cls_stmt.name)
-		elif isinstance(cls_stmt, ast.Assign | ast.AnnAssign):
-			list_names.extend(
-				cls_name.id
-				for cls_target in (
-					cls_stmt.targets if isinstance(cls_stmt, ast.Assign) else [cls_stmt.target]
-				)
-				for cls_name in ast.walk(cls_target)
-				if isinstance(cls_name, ast.Name) and isinstance(cls_name.ctx, ast.Store)
-			)
+	if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+		return [cls_node.name]
+	if isinstance(cls_node, ast.Import):
+		return [cls_alias.asname or cls_alias.name.split(".")[0] for cls_alias in cls_node.names]
+	if isinstance(cls_node, ast.ImportFrom):
+		return [cls_alias.asname or cls_alias.name for cls_alias in cls_node.names]
+	list_names = (
+		[cls_node.name] if isinstance(cls_node, ast.ExceptHandler) and cls_node.name else []
+	)
+	list_names.extend(filter(None, map(bound_name, own_nodes(cls_node))))
 	return list_names
 
 
+def typing_import_names(cls_node: ast.AST) -> tuple:
+	"""Name what one import statement binds to the typing factories and the typing modules.
+
+	Parameters
+	----------
+	cls_node : ast.AST
+		A node from ``module_statements``.
+
+	Returns
+	-------
+	tuple
+		``(factory aliases, typing module aliases)``; both empty for any other node.
+	"""
+	if (
+		isinstance(cls_node, ast.ImportFrom)
+		and cls_node.level == 0
+		and cls_node.module in TUPLE_TYPING_MODULES
+	):
+		return [
+			cls_alias.asname or cls_alias.name
+			for cls_alias in cls_node.names
+			if cls_alias.name in TUPLE_TYPE_FACTORIES
+		], []
+	if isinstance(cls_node, ast.Import):
+		return [], [
+			cls_alias.asname or cls_alias.name
+			for cls_alias in cls_node.names
+			if cls_alias.name in TUPLE_TYPING_MODULES
+		]
+	return [], []
+
+
 def typing_factories(cls_tree: ast.Module) -> tuple:
-	"""Find the local names that the file's imports bind to the typing type factories.
+	"""Find the module-scope names that still mean the typing type factories at the end.
 
 	Parameters
 	----------
@@ -1009,34 +1091,23 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 	-------
 	tuple
 		``(factory aliases, typing module aliases)``: ``from typing import TypeVar as TV`` gives
-		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. A local ``def TypeVar`` is in neither,
-		and an imported alias that a module-level ``def``, ``class`` or assignment rebinds is
-		dropped. Only module-scope imports count: one inside a function does not bind the name.
+		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. Resolved in source order over every
+		module-scope binding form (assignment, ``def``, ``class``, ``for``, ``with``, ``except``,
+		walrus, ``import``, ``match`` capture, ``del``): a later binding of the same name drops it.
+		An import inside a function binds no module-scope name.
 	"""
 	list_aliases = []
 	list_typing_modules = []
 	for cls_node in module_statements(cls_tree):
-		if (
-			isinstance(cls_node, ast.ImportFrom)
-			and cls_node.level == 0
-			and cls_node.module in TUPLE_TYPING_MODULES
-		):
-			list_aliases.extend(
-				cls_alias.asname or cls_alias.name
-				for cls_alias in cls_node.names
-				if cls_alias.name in TUPLE_TYPE_FACTORIES
-			)
-		elif isinstance(cls_node, ast.Import):
-			list_typing_modules.extend(
-				cls_alias.asname or cls_alias.name
-				for cls_alias in cls_node.names
-				if cls_alias.name in TUPLE_TYPING_MODULES
-			)
-	list_rebound = module_level_names(cls_tree)
-	return (
-		[str_name for str_name in list_aliases if str_name not in list_rebound],
-		[str_name for str_name in list_typing_modules if str_name not in list_rebound],
-	)
+		list_bound = statement_bindings(cls_node)
+		list_aliases = [str_name for str_name in list_aliases if str_name not in list_bound]
+		list_typing_modules = [
+			str_name for str_name in list_typing_modules if str_name not in list_bound
+		]
+		list_new_aliases, list_new_modules = typing_import_names(cls_node)
+		list_aliases.extend(list_new_aliases)
+		list_typing_modules.extend(list_new_modules)
+	return list_aliases, list_typing_modules
 
 
 def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:

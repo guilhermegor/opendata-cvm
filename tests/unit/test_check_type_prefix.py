@@ -1148,3 +1148,46 @@ def test_report_mode_prints_the_directories_it_could_not_read(
 	monkeypatch.setattr(cls_ctp, "python_files", _files_with_error)
 	cls_ctp.main(["--report"])
 	assert "locked: cannot read the directory" in capsys.readouterr().out
+
+
+_STR_FACTORY_IMPORT = "from typing import TypeVar\n"
+
+
+@pytest.mark.parametrize(
+	"str_rebinding",
+	[
+		"for TypeVar in (str,):\n\tpass\n",
+		"with open('f') as TypeVar:\n\tpass\n",
+		"try:\n\tpass\nexcept ValueError as TypeVar:\n\tpass\n",
+		"(TypeVar := str)\n",
+		"import json as TypeVar\n",
+		"from json import loads as TypeVar\n",
+		"match 1:\n\tcase TypeVar:\n\t\tpass\n",
+		"del TypeVar\n",
+		"TypeVar = str\n",
+		"class TypeVar:\n\tpass\n",
+	],
+)
+def test_every_module_scope_binding_form_rebinds_a_typing_factory(
+	tmp_path: Path, str_rebinding: str
+) -> None:
+	"""Whatever rebinds ``TypeVar`` at module scope, a later call is an ordinary value."""
+	str_src = _STR_FACTORY_IMPORT + str_rebinding + "value = TypeVar('a')\n"
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_loop_under_a_module_level_if_rebinds_a_typing_factory(tmp_path: Path) -> None:
+	"""A ``for`` target under a module-level ``if`` rebinds the imported name too."""
+	str_src = (
+		_STR_FACTORY_IMPORT
+		+ "if True:\n\tfor TypeVar in (str,):\n\t\tpass\nvalue = TypeVar('a')\n"
+	)
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_import_after_a_local_definition_restores_the_factory(tmp_path: Path) -> None:
+	"""Source order decides: the typing import that comes last wins."""
+	str_src = (
+		"def TypeVar(str_name):\n\treturn str_name\nfrom typing import TypeVar\nT = TypeVar('T')\n"
+	)
+	assert _names(tmp_path, str_src) == []
