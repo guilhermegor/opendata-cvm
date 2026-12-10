@@ -85,6 +85,7 @@ jobs:
         if: (failure() || cancelled()) && steps.scan.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TITLE: "Dead URLs in docstrings"
         run: |
           set -euo pipefail

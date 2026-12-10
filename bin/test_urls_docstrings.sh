@@ -236,6 +236,7 @@ scan_file_for_urls() {
 }
 
 list_python_files() {
+	local int_status=0
 	if (($# == 0)); then
 		find . -type f -name "*.py" -print0
 		return
@@ -243,17 +244,18 @@ list_python_files() {
 	local str_path
 	for str_path in "$@"; do
 		if [[ -d "$str_path" ]]; then
-			find "$str_path" -type f -name "*.py" -print0
+			find "$str_path" -type f -name "*.py" -print0 || int_status=1
 		elif [[ "$str_path" == *.py && -f "$str_path" ]]; then
 			printf '%s\0' "$str_path"
 		fi
 	done
+	return "$int_status"
 }
 
 process_python_files() {
 	clean_cache
 
-	local str_file str_path
+	local str_file str_path path_list
 	local bool_expects_files=0
 	STR_SEEN_URLS=$'\n'
 	INT_URL_ERRORS=0
@@ -270,10 +272,18 @@ process_python_files() {
 
 	print_status "info" "Scanning Python docstrings for URLs ($# path argument(s); none = whole tree)..."
 
+	path_list=$(mktemp)
+	if ! list_python_files "$@" >"$path_list"; then
+		rm -f "$path_list"
+		print_status "error" "Could not list every Python file; refusing to report a clean scan"
+		exit 2
+	fi
+
 	while IFS= read -r -d '' str_file; do
 		INT_FILES_SCANNED=$((INT_FILES_SCANNED + 1))
 		scan_file_for_urls "$str_file"
-	done < <(list_python_files "$@")
+	done <"$path_list"
+	rm -f "$path_list"
 
 	if ((bool_expects_files && INT_FILES_SCANNED == 0)); then
 		print_status "error" "No Python files found under the given paths; refusing to report a clean scan"

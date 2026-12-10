@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import os
 from pathlib import Path
 import subprocess
@@ -96,6 +97,27 @@ class _Harness:
 def harness(tmp_path: Path) -> _Harness:
 	"""Build a fresh fake-curl harness."""
 	return _Harness(tmp_path)
+
+
+@pytest.fixture
+def path_locked_scan(tmp_path: Path) -> Iterator[Path]:
+	"""Build a scan directory with one readable ``.py`` file and one unreadable subdirectory."""
+	path_scan = tmp_path / "scan"
+	path_locked = path_scan / "locked"
+	path_locked.mkdir(parents=True)
+	(path_scan / "mod.py").write_text(f'def f():\n\t"""\n\tSee {URL}\n\t"""\n')
+	path_locked.chmod(0)
+	yield path_scan
+	path_locked.chmod(0o755)
+
+
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root reads every directory")
+def test_unreadable_subdirectory_fails_in_report_mode(
+	harness: _Harness, path_locked_scan: Path
+) -> None:
+	"""A scan that could not look everywhere exits 2 instead of reporting what it did find."""
+	cls_run = harness.run(path_locked_scan, dict_extra_env=harness.dict_report_env)
+	assert cls_run.int_returncode == 2
 
 
 def test_dead_link_fails_without_report_file(harness: _Harness) -> None:
