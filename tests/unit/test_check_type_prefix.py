@@ -1054,3 +1054,9 @@ def test_broken_input_wins_over_naming_findings(tmp_path: Path) -> None:
 	path_broken = tmp_path / "b.py"
 	path_broken.write_text("def (:\n", encoding="utf-8")
 	assert cls_ctp.main([str(path_dirty), str(path_broken)]) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_nested_pytest_helper_in_conftest_is_not_a_hook(tmp_path: Path) -> None:
+	"""Pytest registers only module-level hooks, so a nested ``pytest_*`` helper keeps the rule."""
+	str_src = "def fn_outer():\n\tdef pytest_helper(value):\n\t\treturn value\n"
+	assert _names(tmp_path, str_src, (), "tests/conftest.py") == ["value"]

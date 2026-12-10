@@ -863,7 +863,7 @@ def under_tests(path_file: pathlib.Path) -> bool:
 
 
 def is_pytest_hook(
-	cls_func: ast.FunctionDef | ast.AsyncFunctionDef, path_file: pathlib.Path
+	cls_func: ast.FunctionDef | ast.AsyncFunctionDef, path_file: pathlib.Path, dict_parents: dict
 ) -> bool:
 	"""Return whether a function is a pytest hook implementation, matched by name by pluggy.
 
@@ -873,18 +873,22 @@ def is_pytest_hook(
 		The function owning a parameter.
 	path_file : pathlib.Path
 		The file holding it.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
 
 	Returns
 	-------
 	bool
-		True for a ``pytest_*`` function in a ``conftest.py`` under ``tests/``: its argument
-		names are the hook specification's, and renaming one raises ``PluginValidationError``.
+		True for a module-level ``pytest_*`` function in a ``conftest.py`` under ``tests/``: its
+		argument names are the hook specification's, and renaming one raises
+		``PluginValidationError``.
 		An ordinary ``pytest_helper`` elsewhere is not a hook, so it keeps the rule.
 	"""
 	return (
 		cls_func.name.startswith("pytest_")
 		and path_file.name == "conftest.py"
 		and under_tests(path_file)
+		and isinstance(dict_parents.get(cls_func), ast.Module)
 	)
 
 
@@ -1172,7 +1176,7 @@ def is_exempt(
 	cls_owner = owner_function(cls_node, dict_parents)
 	if not isinstance(cls_owner, ast.FunctionDef | ast.AsyncFunctionDef):
 		return False
-	if is_pytest_hook(cls_owner, path_file):
+	if is_pytest_hook(cls_owner, path_file, dict_parents):
 		return True
 	if (
 		str_name in tuple_fixtures
