@@ -249,7 +249,7 @@ str_db_password=$(_read_env_var DB_PASSWORD)
 
 `bin/test_urls_docstrings.sh` (pre-commit `check-urls`, `manual` stage; the weekly
 `docstring-urls.yaml` workflow runs it in CI) fetches every
-`https://…` URL it finds in a docstring and fails on any 3xx/4xx — it does
+`https://…` URL it finds in a docstring and fails on any 3xx/4xx/5xx or missing response — it does
 **not** follow redirects. So never put a *fetchable* example URL in a
 docstring: doctest-style fakes (`https://hooks.slack.com/services/T000/…` →
 404) and truncated real links (`…/l/channel/19%3A…` → 302) show up as dead links in the

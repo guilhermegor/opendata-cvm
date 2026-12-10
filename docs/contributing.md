@@ -360,7 +360,9 @@ O hook `check-urls` roda apenas no estágio `manual` (`pre-commit run check-urls
 paridade hook/CI: o gate existe só na CI semanal.
 
 O script guarda o veredito de cada URL em `$(git rev-parse --git-common-dir)/url_check_cache`
-(compartilhado entre worktrees; `URL_CACHE_DIR` sobrescreve): sucessos valem 1 semana, falhas 1 dia,
-e respostas sem status (offline) nunca são cacheadas. Com `URL_REPORT_FILE` definido, cada link
-morto vira uma linha `status<TAB>arquivo:linha<TAB>url` e o script sai com 0; sem ele, sai com 1.
-Sem argumentos varre a árvore toda; com argumentos, só os `.py` passados.
+(compartilhado entre worktrees; `URL_CACHE_DIR` sobrescreve): sucessos valem 1 semana, falhas 3xx/4xx 1 dia,
+e respostas 5xx ou sem status (offline) nunca são cacheadas. Com `URL_REPORT_FILE` definido, cada link
+morto vira uma linha `status<TAB>arquivo:linha<TAB>url` e o script sai com 0; sem ele, sai com 1. Uma falha
+real do script (por exemplo, o arquivo de relatório não gravável) sai com código diferente de zero nos dois
+modos. Sem argumentos varre a árvore toda; com argumentos, os `.py` passados e, para cada diretório,
+todos os `.py` dentro dele.

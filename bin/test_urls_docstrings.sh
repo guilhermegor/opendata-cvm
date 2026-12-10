@@ -14,7 +14,7 @@ resolve_cache_dir() {
 		return
 	fi
 	local str_common
-	if str_common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+	if str_common=$(git rev-parse --git-common-dir 2>/dev/null) && str_common=$(cd "$str_common" && pwd); then
 		echo "$str_common/url_check_cache"
 	else
 		echo ".url_check_cache"
@@ -98,11 +98,11 @@ probe_url_status() {
 	)
 
 	str_status_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 --head \
-		"${list_headers[@]}" "$str_url" 2>/dev/null)
+		"${list_headers[@]}" "$str_url" 2>/dev/null) || true
 
 	if [[ -z "$str_status_code" || "$str_status_code" -eq 403 || "$str_status_code" -eq 405 ]]; then
 		str_status_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 \
-			"${list_headers[@]}" -H "Upgrade-Insecure-Requests: 1" "$str_url" 2>/dev/null)
+			"${list_headers[@]}" -H "Upgrade-Insecure-Requests: 1" "$str_url" 2>/dev/null) || true
 	fi
 
 	if [[ "$str_status_code" -eq 403 ]]; then
@@ -130,7 +130,7 @@ check_url() {
 	fi
 
 	str_status_code=$(probe_url_status "$str_url")
-	if [[ -n "$str_status_code" && "$str_status_code" != "000" ]]; then
+	if [[ "$str_status_code" =~ ^[234] ]]; then
 		set_cache "$str_url" "$str_status_code"
 	fi
 	echo "$str_status_code"
@@ -225,7 +225,7 @@ scan_file_for_urls() {
 
 	STR_DOC_QUOTE=""
 	while IFS= read -r str_line; do
-		((int_line_num++))
+		int_line_num=$((int_line_num + 1))
 		advance_docstring_state "$str_line"
 		[[ -z "$STR_DOC_TEXT" ]] || check_urls_in_line "$str_file" "$int_line_num" "$STR_DOC_TEXT"
 	done <"$str_file"
@@ -238,11 +238,12 @@ list_python_files() {
 	fi
 	local str_path
 	for str_path in "$@"; do
-		if [[ "$str_path" == *.py && -f "$str_path" ]]; then
+		if [[ -d "$str_path" ]]; then
+			find "$str_path" -type f -name "*.py" -print0
+		elif [[ "$str_path" == *.py && -f "$str_path" ]]; then
 			printf '%s\0' "$str_path"
 		fi
 	done
-	return 0
 }
 
 process_python_files() {
@@ -260,14 +261,15 @@ process_python_files() {
 
 	if [[ $INT_URL_ERRORS -eq 0 ]]; then
 		print_status "success" "All docstring URLs are reachable"
-		return 0
 	fi
-	return 1
 }
 
 main() {
 	mkdir -p "$CACHE_DIR"
-	process_python_files "$@" || [[ -n "${URL_REPORT_FILE:-}" ]] || exit 1
+	process_python_files "$@"
+	if ((INT_URL_ERRORS)) && [[ -z "${URL_REPORT_FILE:-}" ]]; then
+		exit 1
+	fi
 }
 
 main "$@"
