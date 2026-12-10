@@ -178,8 +178,7 @@ para os limites conhecidos.
 
 ### Docs and Hygiene Guards
 
-Also vendored from BlueprintX `python-common`. Each guard is a pre-commit hook, and every guard
-except `check_clean_index.sh` also has a CI step. All of them pass on the current tree, so none
+Also vendored from BlueprintX `python-common`. Each guard is a pre-commit hook and also has a CI step. All of them pass on the current tree, so none
 needs a baseline:
 
 | Guard | Rule | Escape hatch |
@@ -188,7 +187,7 @@ needs a baseline:
 | `check_docs_gap.py` | every published `docs/` page is in the `mkdocs.yml` nav, and the nav has at most 8 top-level entries | `exclude_docs` for a page that must not ship |
 | `check_identifier_masking.py` | no masked CPF/CNPJ literal compared directly (it matches zero rows and raises nothing) | `# identifier-mask-ok: <reason>` |
 | `check_secrets.sh` | gitleaks finds no secret (staged changes in the hook, full history in CI) | a narrow, reasoned entry in `.gitleaks.toml` |
-| `check_clean_index.sh` | pre-push only: the index is empty, because a rejected commit leaves it populated and the push would ship the previous commit | `git push --no-verify` |
+| `check_clean_index.sh` | pre-push hook and CI step: the index is empty, because a rejected commit leaves it populated and the push would ship the previous commit | `git push --no-verify` |
 
 `check_secrets.sh` skips locally when `gitleaks` is not installed; CI sets `GITLEAKS_REQUIRED=1`
 so a missing binary fails there. `secret_scan.yaml` adds GitGuardian on top when the

@@ -186,5 +186,5 @@ gates, descrita em `.github/CLAUDE.md`).
 | Issue | O que veio do template |
 |---|---|
 | #294 | guards de qualidade de código e de testes, com a catraca `bin/quality_ratchet.py` |
-| #295 | guards de documentação (`check_docs_code_refs.py`, `check_docs_gap.py`), de higiene (`check_identifier_masking.py`, `check_clean_index.sh`, `check_secrets.sh`) e o workflow `secret_scan.yaml`. Exceção à paridade: `check_clean_index.sh` só tem o hook de pre-push, e o passo de CI ainda não existe (ver `CONTRIBUTING.md`) |
+| #295 | guards de documentação (`check_docs_code_refs.py`, `check_docs_gap.py`), de higiene (`check_identifier_masking.py`, `check_clean_index.sh`, `check_secrets.sh`) e o workflow `secret_scan.yaml` |
 | #296 | workflows de revisão (`review_threads`, `review_retry`, `coderabbit_trigger`) |

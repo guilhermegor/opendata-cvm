@@ -134,7 +134,7 @@ Guards de documentação e higiene (importados do template BlueprintX), todos co
 e, exceto o último, passo no CI: `check_docs_code_refs.py` (imports citados na documentação
 existem em `src/`), `check_docs_gap.py` (toda página publicada está no `nav`),
 `check_identifier_masking.py` (nenhum CPF/CNPJ mascarado comparado direto), `check_secrets.sh`
-(gitleaks) e `check_clean_index.sh` (só pre-push, sem passo no CI: índice vazio). Detalhes e *escape hatches* no [guia de contribuição](CONTRIBUTING.md).
+(gitleaks) e `check_clean_index.sh` (pre-push e CI: índice vazio). Detalhes e *escape hatches* no [guia de contribuição](CONTRIBUTING.md).
 
 <!-- slug: public-api -->
 ## API pública

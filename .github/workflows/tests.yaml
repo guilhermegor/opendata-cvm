@@ -333,6 +333,9 @@ jobs:
           sudo tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
           bash bin/check_secrets.sh
 
+      - name: Check the index is empty
+        run: bash bin/check_clean_index.sh
+
       - name: Run Integration Tests
         # `|| [ $? -eq 5 ]` tolerates pytest exit 5 ("no tests collected") so a
         # fresh project with an empty integration suite does not fail CI; real
