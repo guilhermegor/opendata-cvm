@@ -5,10 +5,12 @@ Loaded by path (``bin/`` is not an importable package). Each case writes a tiny 
 source with the exemption withdrawn is reported.
 """
 
+import functools
 import importlib.util
 from pathlib import Path
 import sys
 import tokenize
+import types
 from unittest.mock import Mock
 
 import pytest
@@ -20,7 +22,11 @@ assert _CLS_SPEC is not None and _CLS_SPEC.loader is not None
 cls_ctp = importlib.util.module_from_spec(_CLS_SPEC)
 _CLS_SPEC.loader.exec_module(cls_ctp)
 
-TUPLE_PREFIXES = cls_ctp.table_prefixes()
+
+@functools.cache
+def _prefixes() -> tuple:
+	"""Read the table lazily, so a missing table fails one test, not the whole module."""
+	return cls_ctp.table_prefixes()
 
 
 def _names(
@@ -36,7 +42,7 @@ def _names(
 	path_root_saved = cls_ctp.PATH_ROOT
 	cls_ctp.PATH_ROOT = path_tmp
 	try:
-		list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, tuple_fixtures)
+		list_found = cls_ctp.file_findings(path_file, _prefixes(), tuple_fixtures)
 	finally:
 		cls_ctp.PATH_ROOT = path_root_saved
 	return [tuple_item[1] for tuple_item in list_found]
@@ -44,7 +50,7 @@ def _names(
 
 def test_table_prefixes_reads_the_claude_md_table() -> None:
 	"""The vocabulary comes from the table, including the bool aliases."""
-	assert {"str", "df", "fn", "is", "has", "can"} <= set(TUPLE_PREFIXES)
+	assert {"str", "df", "fn", "is", "has", "can"} <= set(_prefixes())
 
 
 def test_table_prefixes_missing_section_raises(tmp_path: Path) -> None:
@@ -341,7 +347,7 @@ def test_tuple_unpacked_loop_targets_are_labelled_loop(tmp_path: Path) -> None:
 	"""``for a, b in ...`` is a ``loop`` binding, not an ``assign`` one."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("for a, b in []:\n\tpass\n", encoding="utf-8")
-	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	list_found = cls_ctp.file_findings(path_file, _prefixes(), ())
 	assert [tuple_item[3] for tuple_item in list_found] == ["loop", "loop"]
 
 
@@ -355,9 +361,9 @@ def test_non_utf8_file_does_not_crash_the_run(tmp_path: Path) -> None:
 	"""An undecodable file is reported as unparsable instead of aborting the scan."""
 	path_file = tmp_path / "bad.py"
 	path_file.write_bytes(b"x = '\xff'\n")
-	assert [
-		tuple_item[1] for tuple_item in cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
-	] == ["<unparsable>"]
+	assert [tuple_item[1] for tuple_item in cls_ctp.file_findings(path_file, _prefixes(), ())] == [
+		"<unparsable>"
+	]
 
 
 def test_unknown_flag_is_rejected_not_scanned() -> None:
@@ -394,23 +400,23 @@ def test_mismatch_is_reported(tmp_path: Path) -> None:
 	"""``int_x: str`` is measured by ``mismatch_findings``."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(int_x: str):\n\tpass\n", encoding="utf-8")
-	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
+	assert cls_ctp.mismatch_findings(path_file, _prefixes())[0][1] == "int_x"
 
 
 def test_json_prefix_is_a_raw_string_not_a_parsed_dict(tmp_path: Path) -> None:
 	"""``json_`` is a raw JSON string (``str``); a parsed ``dict`` takes ``dict_``."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(json_a: str, json_b: dict):\n\tpass\n", encoding="utf-8")
-	assert [
-		tuple_item[1] for tuple_item in cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)
-	] == ["json_b"]
+	assert [tuple_item[1] for tuple_item in cls_ctp.mismatch_findings(path_file, _prefixes())] == [
+		"json_b"
+	]
 
 
 def test_variadic_annotation_is_not_a_mismatch(tmp_path: Path) -> None:
 	"""``*tuple_args: str`` annotates the element type, so it agrees."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(*tuple_args: str):\n\tpass\n", encoding="utf-8")
-	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES) == []
+	assert cls_ctp.mismatch_findings(path_file, _prefixes()) == []
 
 
 def test_main_exit_code_on_finding(tmp_path: Path) -> None:
@@ -510,7 +516,7 @@ def test_external_base_survives_system_exit_at_import(
 
 def test_unreadable_file_is_a_finding_not_a_crash(tmp_path: Path) -> None:
 	"""A missing file yields a finding instead of a traceback."""
-	list_found = cls_ctp.file_findings(tmp_path / "missing.py", TUPLE_PREFIXES, ())
+	list_found = cls_ctp.file_findings(tmp_path / "missing.py", _prefixes(), ())
 	assert [tuple_item[1] for tuple_item in list_found] == ["<unreadable>"]
 
 
@@ -532,7 +538,7 @@ def test_async_for_target_is_labelled_loop(tmp_path: Path) -> None:
 	path_file.write_text(
 		"async def int_f(list_x):\n\tasync for x in list_x:\n\t\tpass\n", encoding="utf-8"
 	)
-	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	list_found = cls_ctp.file_findings(path_file, _prefixes(), ())
 	assert [tuple_item[3] for tuple_item in list_found] == ["loop"]
 
 
@@ -613,20 +619,20 @@ def test_multi_type_union_is_not_measured(tmp_path: Path, str_annotation: str) -
 	"""A union of distinct types names no single prefix, whatever the member order."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text(f"def f(str_value: {str_annotation}):\n\tpass\n", encoding="utf-8")
-	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES) == []
+	assert cls_ctp.mismatch_findings(path_file, _prefixes()) == []
 
 
 def test_nullable_single_type_is_still_measured(tmp_path: Path) -> None:
 	"""Negative control: ``str | None`` names one type, so ``int_x: str | None`` disagrees."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def f(int_x: str | None):\n\tpass\n", encoding="utf-8")
-	assert cls_ctp.mismatch_findings(path_file, TUPLE_PREFIXES)[0][1] == "int_x"
+	assert cls_ctp.mismatch_findings(path_file, _prefixes())[0][1] == "int_x"
 
 
 def test_this_test_file_passes_its_own_gate() -> None:
 	"""The gate's own tests follow the rule they enforce, helpers included."""
 	list_found = cls_ctp.file_findings(
-		Path(__file__), TUPLE_PREFIXES, cls_ctp.pytest_fixture_registry()
+		Path(__file__), _prefixes(), cls_ctp.pytest_fixture_registry()
 	)
 	assert list_found == []
 
@@ -640,7 +646,7 @@ def test_class_nested_in_a_function_is_labelled_class(tmp_path: Path) -> None:
 	"""The reported scope kind is the nearest one, not ``function`` for any function ancestor."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def int_f():\n\tclass M:\n\t\tx = 1\n", encoding="utf-8")
-	list_found = cls_ctp.file_findings(path_file, TUPLE_PREFIXES, ())
+	list_found = cls_ctp.file_findings(path_file, _prefixes(), ())
 	assert [tuple_item[2] for tuple_item in list_found] == ["class"]
 
 
@@ -687,8 +693,10 @@ def test_clean_run_prints_ascii_only(tmp_path: Path, capsys: pytest.CaptureFixtu
 
 
 def test_find_spec_value_error_is_treated_as_absent(monkeypatch: pytest.MonkeyPatch) -> None:
-	"""``find_spec`` raises ``ValueError`` for a ``sys.modules`` entry with no spec."""
-	monkeypatch.setattr(cls_ctp.importlib.util, "find_spec", Mock(side_effect=ValueError("x")))
+	"""A ``sys.modules`` entry whose ``__spec__`` is ``None`` makes ``find_spec`` raise."""
+	cls_broken = types.ModuleType("broken411")
+	cls_broken.__spec__ = None
+	monkeypatch.setitem(sys.modules, "broken411", cls_broken)
 	assert cls_ctp.entry_point_path("broken411") is None
 
 
@@ -745,7 +753,7 @@ def test_annotation_prefixes_are_a_subset_of_the_table() -> None:
 	list_used = [
 		str_pre for tuple_pre in cls_ctp.DICT_ANNOTATION_PREFIX.values() for str_pre in tuple_pre
 	]
-	assert set(list_used) <= set(TUPLE_PREFIXES)
+	assert set(list_used) <= set(_prefixes())
 
 
 _STR_CLASS_IN_METHOD = (
@@ -859,3 +867,75 @@ def test_report_and_mismatches_together_run_both(
 	cls_ctp.main(["--report", "--mismatches", str(path_file)])
 	str_out = capsys.readouterr().out
 	assert "TOTAL" in str_out and "mismatch(es)" in str_out
+
+
+def test_type_declarations_are_not_variables(tmp_path: Path) -> None:
+	"""``TypeAlias``, ``TypeVar``, ``ParamSpec``, ``TypeVarTuple`` and ``NewType`` name types."""
+	str_src = (
+		"from typing import TypeAlias, TypeVar, ParamSpec, TypeVarTuple, NewType\n"
+		"import typing\nAlias: TypeAlias = int\nT = TypeVar('T')\nP = ParamSpec('P')\n"
+		"Ts = TypeVarTuple('Ts')\nUserId = NewType('UserId', int)\nU = typing.TypeVar('U')\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_value_expression_alias_is_still_flagged(tmp_path: Path) -> None:
+	"""Negative control: ``X = dict | list`` and an ordinary call are values."""
+	assert _names(tmp_path, "Json = dict | list\nx = make('T')\n") == ["Json", "x"]
+
+
+def test_collect_ignore_names_are_framework_names(tmp_path: Path) -> None:
+	"""Pytest reads ``collect_ignore`` and ``collect_ignore_glob`` from a conftest by name."""
+	assert _names(tmp_path, "collect_ignore = []\ncollect_ignore_glob = []\n") == []
+
+
+def test_override_resolution_runs_once_per_class_and_method(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""Every unprefixed parameter of one override shares a single scope walk."""
+	fn_spy = Mock(wraps=cls_ctp.class_imports)
+	monkeypatch.setattr(cls_ctp, "class_imports", fn_spy)
+	str_src = (
+		"from json import JSONEncoder\nclass E(JSONEncoder):\n"
+		"\tdef default(self, a, b, c):\n\t\treturn 1\n"
+	)
+	_names(tmp_path, str_src)
+	assert fn_spy.call_count == 1
+
+
+class _Hostile:
+	"""A base whose ``__mro__`` lookup raises ``TypeError``."""
+
+	@property
+	def __mro__(self) -> tuple:
+		raise TypeError("hostile")
+
+
+def test_declares_method_survives_a_base_that_raises() -> None:
+	"""An object whose ``__mro__`` lookup raises ``TypeError`` is no override source."""
+	assert cls_ctp.declares_method(_Hostile(), "run") is False
+
+
+def test_stored_decorator_factory_is_not_a_fixture(tmp_path: Path) -> None:
+	"""``fixture(scope=...)`` with no function is a decorator factory, not a fixture name."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text("session_fixture = pytest.fixture(scope='session')\n", encoding="utf-8")
+	assert cls_ctp.fixture_names_in(path_file) == []
+
+
+def test_report_ignores_unparsable_sentinels(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""A broken file is not counted as an unprefixed binding in the report."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def (:\n", encoding="utf-8")
+	cls_ctp.print_report([path_file], _prefixes(), ())
+	assert "TOTAL 0" in capsys.readouterr().out
+
+
+def test_the_gate_script_passes_its_own_gate() -> None:
+	"""``bin/check_type_prefix.py`` is in a scanned directory, so it follows the rule too."""
+	list_found = cls_ctp.file_findings(
+		_PATH_SCRIPT, _prefixes(), cls_ctp.pytest_fixture_registry()
+	)
+	assert list_found == []

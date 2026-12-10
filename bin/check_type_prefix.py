@@ -77,7 +77,15 @@ INT_INPUT_UNREADABLE = 4
 TUPLE_UNREADABLE_SOURCES = ("io", "syntax")
 TUPLE_TYPE_ALIAS = (getattr(ast, "TypeAlias", ()),)
 RE_OPT_OUT = re.compile(r"#\s*prefix-ok:\s*\S")
-TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
+TUPLE_FRAMEWORK_NAMES = (
+	"model_config",
+	"pytestmark",
+	"pytest_plugins",
+	"collect_ignore",
+	"collect_ignore_glob",
+)
+TUPLE_TYPE_FACTORIES = ("TypeVar", "ParamSpec", "TypeVarTuple", "NewType")
+DICT_OVERRIDE_CACHE = {}
 DICT_ANNOTATION_PREFIX = {
 	"str": ("str", "json"),
 	"int": ("int",),
@@ -193,7 +201,7 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 	for path_file in [path_dir] if path_dir.is_file() else path_dir.rglob("*.py"):
 		try:
 			cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-		except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+		except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
 			continue
 		for cls_node in ast.walk(cls_tree):
 			if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
@@ -225,7 +233,7 @@ def is_fixture_application(cls_value: ast.expr) -> bool:
 	"""
 	if not isinstance(cls_value, ast.Call):
 		return False
-	return is_fixture_decorator(cls_value) or (
+	return (is_fixture_decorator(cls_value) and bool(cls_value.args)) or (
 		isinstance(cls_value.func, ast.Call) and is_fixture_decorator(cls_value.func)
 	)
 
@@ -616,11 +624,14 @@ def declares_method(cls_base_type: object, str_method: str) -> bool:
 	"""
 	if str_method.startswith("__") and str_method.endswith("__"):
 		return False
-	return any(
-		str_method in vars(cls_mro)
-		for cls_mro in getattr(cls_base_type, "__mro__", ())
-		if cls_mro is not object
-	)
+	try:
+		return any(
+			str_method in vars(cls_mro)
+			for cls_mro in getattr(cls_base_type, "__mro__", ())
+			if cls_mro is not object
+		)
+	except Exception:  # noqa: BLE001
+		return False
 
 
 def base_method_params(cls_base_type: object, str_method: str) -> frozenset:
@@ -667,15 +678,18 @@ def overridden_params(cls_class: ast.ClassDef, str_method: str, dict_parents: di
 	"""
 	if not cls_class.bases:
 		return frozenset()
-	dict_imports = class_imports(cls_class, dict_parents)
-	list_types = [external_base(cls_base, dict_imports) for cls_base in cls_class.bases]
-	return frozenset().union(
-		*(
-			base_method_params(cls_base_type, str_method)
-			for cls_base_type in list_types
-			if cls_base_type is not None and declares_method(cls_base_type, str_method)
+	tuple_key = (id(cls_class), str_method)
+	if tuple_key not in DICT_OVERRIDE_CACHE:
+		dict_imports = class_imports(cls_class, dict_parents)
+		list_types = [external_base(cls_base, dict_imports) for cls_base in cls_class.bases]
+		DICT_OVERRIDE_CACHE[tuple_key] = frozenset().union(
+			*(
+				base_method_params(cls_base_type, str_method)
+				for cls_base_type in list_types
+				if cls_base_type is not None and declares_method(cls_base_type, str_method)
+			)
 		)
-	)
+	return DICT_OVERRIDE_CACHE[tuple_key]
 
 
 def union_members(cls_annotation: ast.expr) -> list:
@@ -843,6 +857,34 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 	return dict_source.get(type(cls_parent), "assign")
 
 
+def is_type_declaration(cls_name: ast.Name, dict_parents: dict) -> bool:
+	"""Return whether a stored name declares a type, not a value.
+
+	Parameters
+	----------
+	cls_name : ast.Name
+		A ``Store`` name.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	bool
+		True for ``X: TypeAlias = ...`` and for ``X = TypeVar(...)`` / ``ParamSpec`` /
+		``TypeVarTuple`` / ``NewType``, the pre-PEP 695 spellings of what ``type X = ...`` names.
+		A plain ``X = dict | list`` is a value expression and keeps the rule: opt out per line.
+	"""
+	cls_parent = dict_parents.get(cls_name)
+	if isinstance(cls_parent, ast.AnnAssign):
+		return annotation_key(cls_parent.annotation) == "TypeAlias"
+	if not (isinstance(cls_parent, ast.Assign) and isinstance(cls_parent.value, ast.Call)):
+		return False
+	cls_func = cls_parent.value.func
+	return (
+		cls_func.attr if isinstance(cls_func, ast.Attribute) else getattr(cls_func, "id", "")
+	) in (TUPLE_TYPE_FACTORIES)
+
+
 def binding_sites(cls_tree: ast.Module) -> list:
 	"""List every name the source binds, with its line and node context.
 
@@ -865,7 +907,9 @@ def binding_sites(cls_tree: ast.Module) -> list:
 	list_sites = []
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
-			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS):
+			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS) or is_type_declaration(
+				cls_node, dict_parents
+			):
 				continue
 			str_source = binding_kind(cls_node, dict_parents)
 			list_sites.append((cls_node.id, cls_node.lineno, str_source, cls_node))
@@ -1042,10 +1086,11 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 	list of tuple
 		``(lineno, name, scope_kind, source)`` per finding.
 	"""
+	DICT_OVERRIDE_CACHE.clear()
 	try:
 		str_src = path_file.read_text(encoding="utf-8")
 		cls_tree = ast.parse(str_src, filename=str(path_file))
-		tuple_opt_out_lines = opt_out_lines(str_src)
+		dict_opt_out = dict.fromkeys(opt_out_lines(str_src))
 	except OSError:
 		return [(0, "<unreadable>", "module", "io")]
 	except (SyntaxError, UnicodeDecodeError, ValueError, RecursionError, tokenize.TokenError):
@@ -1054,7 +1099,7 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 	for str_name, int_line, str_source, cls_node, dict_parents in binding_sites(cls_tree):
 		if has_prefix(str_name, tuple_prefixes):
 			continue
-		if int_line in tuple_opt_out_lines:
+		if int_line in dict_opt_out:
 			continue
 		if is_exempt(str_name, str_source, cls_node, dict_parents, path_file, tuple_fixtures):
 			continue
@@ -1214,6 +1259,8 @@ def print_report(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple)
 	dict_kind = collections.Counter()
 	for path_file in list_paths:
 		for _, _, str_kind, str_source in file_findings(path_file, tuple_prefixes, tuple_fixtures):
+			if str_source in TUPLE_UNREADABLE_SOURCES:
+				continue
 			dict_area[area_of(path_file)] += 1
 			dict_kind[f"{str_kind}/{str_source}"] += 1
 	print("unprefixed bindings per area")

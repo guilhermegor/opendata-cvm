@@ -73,8 +73,10 @@ quebraria os consumidores) sai da guarda por linha, com motivo obrigatório, no 
 verificados; já os campos declarados no corpo da classe (dataclass, NamedTuple, Enum, TypedDict)
 são, e quando são API pública exigem `# prefix-ok: <motivo>`.
 
-⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) e a
-resolução das classes-base importam o que está instalado no interpretador. Rode a guarda no
+⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) só
+localiza e lê os arquivos dos plugins instalados, sem importá-los; já a resolução das
+classes-base **importa** o módulo da base de terceiros, então executa os efeitos colaterais
+de importação dele. Rode a guarda no
 ambiente do Poetry (`poetry run`, ou `language: system` no pre-commit), nunca num venv
 isolado do pre-commit sem as dependências do projeto, ou o resultado diverge do CI.
 
