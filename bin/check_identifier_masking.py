@@ -478,6 +478,26 @@ def _discovered_files(path_src: pathlib.Path) -> tuple[list[pathlib.Path], list[
     return list_py, list_sql
 
 
+_INT_FLAG_WITH_VALUE = 2
+
+
+def has_unknown_argument(list_argv: list[str]) -> bool:
+    """Return whether ``list_argv`` holds anything but an optional ``--root <dir>``.
+
+    Parameters
+    ----------
+    list_argv : list of str
+        The command-line arguments after the script name.
+
+    Returns
+    -------
+    bool
+        ``True`` for a mistyped flag or a surplus argument, which ``main`` rejects with exit 2
+        rather than silently scanning the working directory.
+    """
+    return list_argv[:1] not in ([], ["--root"]) or len(list_argv) > _INT_FLAG_WITH_VALUE
+
+
 def _resolve_src(list_argv: list[str]) -> pathlib.Path | None:
     """Return the ``src/`` directory to check, or ``None`` after printing why it is unusable.
 
@@ -517,7 +537,11 @@ def main(list_argv: list[str] | None = None) -> int:
     int
         ``0`` when the tree complies, ``1`` when it does not or ``src/`` is missing
         (a wrong working directory must not read as a pass).
+        ``2`` on an unknown argument.
     """
+    if has_unknown_argument(list_argv or []):
+        print(f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted")
+        return 2
     path_src = _resolve_src(list_argv or [])
     if path_src is None:
         return 1

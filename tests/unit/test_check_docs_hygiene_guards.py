@@ -337,11 +337,11 @@ def test_docs_code_refs_drops_a_backslash_continuation() -> None:
 	assert refs.parse_names("thing, \\") == ["thing"]
 
 
-@pytest.mark.parametrize("str_guard", ["refs", "gap"])
+@pytest.mark.parametrize("str_guard", ["refs", "gap", "mask"])
 @pytest.mark.parametrize("list_argv", [["--rooot", "x"], ["--root", "x", "extra"], ["-v"]])
 def test_docs_guards_reject_an_unknown_argument(list_argv: list[str], str_guard: str) -> None:
 	"""A mistyped flag exits 2 instead of silently scanning the script's own tree."""
-	assert {"refs": refs, "gap": gap}[str_guard].main(list_argv) == 2
+	assert {"refs": refs, "gap": gap, "mask": mask}[str_guard].main(list_argv) == 2
 
 
 def test_identifier_masking_honours_the_hatch_on_any_line_of_a_keyword_call(
