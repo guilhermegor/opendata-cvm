@@ -458,6 +458,16 @@ def test_report_counts_the_dirty_file(tmp_path: Path, capsys: pytest.CaptureFixt
 	assert "TOTAL 1 across 1 file(s)" in capsys.readouterr().out
 
 
+def test_report_breaks_the_dirty_file_down_by_kind(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""The kind breakdown carries exactly one ``module/assign`` finding for ``x = 1``."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	cls_ctp.print_report([path_file], _prefixes(), ())
+	assert "      1  module/assign" in capsys.readouterr().out
+
+
 def _fake_plugin(path_tmp: Path, cls_monkeypatch: pytest.MonkeyPatch) -> None:
 	"""Create ``plug411/`` with ``__init__`` and ``plugin.py`` and put it on ``sys.path``."""
 	path_pkg = path_tmp / "plug411"
@@ -1060,3 +1070,17 @@ def test_nested_pytest_helper_in_conftest_is_not_a_hook(tmp_path: Path) -> None:
 	"""Pytest registers only module-level hooks, so a nested ``pytest_*`` helper keeps the rule."""
 	str_src = "def fn_outer():\n\tdef pytest_helper(value):\n\t\treturn value\n"
 	assert _names(tmp_path, str_src, (), "tests/conftest.py") == ["value"]
+
+
+def test_module_level_rebinding_drops_an_imported_type_factory(tmp_path: Path) -> None:
+	"""A later top-level ``def TypeVar`` replaces the import, so its result is a value."""
+	str_src = (
+		"from typing import TypeVar\ndef TypeVar(str_name):\n\treturn str_name\n"
+		"value = TypeVar('a')\n"
+	)
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_untouched_imported_type_factory_stays_a_type_declaration(tmp_path: Path) -> None:
+	"""Negative control: with no rebinding the imported ``TypeVar`` still names a type."""
+	assert _names(tmp_path, "from typing import TypeVar\nT = TypeVar('T')\n") == []

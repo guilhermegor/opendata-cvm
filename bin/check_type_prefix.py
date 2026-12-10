@@ -919,6 +919,32 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 	return dict_source.get(type(cls_parent), "assign")
 
 
+def module_level_names(cls_tree: ast.Module) -> list:
+	"""List the names a module's top level defines by ``def``, ``class`` or assignment.
+
+	Parameters
+	----------
+	cls_tree : ast.Module
+		A parsed source file.
+
+	Returns
+	-------
+	list of str
+		Names a top-level statement rebinds, so an imported factory they shadow is no longer one.
+	"""
+	list_names = []
+	for cls_stmt in cls_tree.body:
+		if isinstance(cls_stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+			list_names.append(cls_stmt.name)
+		elif isinstance(cls_stmt, ast.Assign | ast.AnnAssign):
+			list_names.extend(
+				cls_name.id
+				for cls_name in ast.walk(cls_stmt)
+				if isinstance(cls_name, ast.Name) and isinstance(cls_name.ctx, ast.Store)
+			)
+	return list_names
+
+
 def typing_factories(cls_tree: ast.Module) -> tuple:
 	"""Find the local names that the file's imports bind to the typing type factories.
 
@@ -931,7 +957,8 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 	-------
 	tuple
 		``(factory aliases, typing module aliases)``: ``from typing import TypeVar as TV`` gives
-		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. A local ``def TypeVar`` is in neither.
+		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. A local ``def TypeVar`` is in neither,
+		and an imported alias that a top-level ``def``, ``class`` or assignment rebinds is dropped.
 	"""
 	list_aliases = []
 	list_typing_modules = []
@@ -952,7 +979,10 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 				for cls_alias in cls_node.names
 				if cls_alias.name in TUPLE_TYPING_MODULES
 			)
-	return list_aliases, list_typing_modules
+	list_rebound = module_level_names(cls_tree)
+	return [
+		str_name for str_name in list_aliases if str_name not in list_rebound
+	], list_typing_modules
 
 
 def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:
