@@ -17,9 +17,12 @@ jobs:
   scan:
     name: Check docstring URLs
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Scan docstring URLs
         env:
@@ -42,12 +45,25 @@ jobs:
             fi
             exit 0
           fi
-          {
-            echo "Weekly scan found dead docstring URLs (run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
-            echo
+          table() {
             echo "| status | location | URL |"
             echo "|---|---|---|"
-            awk -F'\t' '{printf "| %s | `%s` | %s |\n", $1, $2, $3}' "$REPORT"
+            awk -F'\t' -v want="$1" '
+              ($1 ~ /^[34]/) == (want == "dead") {
+                gsub(/\|/, "\\|", $3)
+                printf "| %s | `%s` | %s |\n", $1, $2, $3
+              }' "$REPORT"
+          }
+          {
+            echo "Weekly scan found problems in docstring URLs (run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo
+            echo "## Dead (3xx/4xx)"
+            echo
+            table dead
+            echo
+            echo "## Unreachable (no response or 5xx, possibly the runner and not the link)"
+            echo
+            table unreachable
           } >"$RUNNER_TEMP/body.md"
           if [[ -n "$number" ]]; then
             gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"

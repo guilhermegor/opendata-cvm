@@ -351,18 +351,22 @@ o único caso que ainda precisa de um API token; OIDC só funciona a partir do G
 
 ## Verificação de URLs em docstrings
 
-O hook `check-urls` roda apenas no estágio `manual` (`pre-commit run check-urls --hide-output
---hook-stage manual --all-files`; sem `--all-files` só os arquivos em stage são verificados), nunca em commit: ele sonda endpoints reais (cerca de 140 URLs apontam para
-`dados.cvm.gov.br`) e uma falha de rede não é um defeito do diff. Na CI, o workflow semanal
-`docstring-urls.yaml` (segundas, não bloqueante, também via `workflow_dispatch`) roda
-`bin/test_urls_docstrings.sh src` com `URL_REPORT_FILE` definido e abre ou atualiza **uma** issue
-"Dead URLs in docstrings"; sem links quebrados, fecha a issue. Esta é uma exceção consciente à
-paridade hook/CI: o gate existe só na CI semanal.
+O hook `check-urls` roda apenas no estágio `manual` (`pre-commit run check-urls --hook-stage manual
+--all-files`; sem `--all-files` só os arquivos em stage são verificados), nunca em commit: ele sonda
+endpoints reais (cerca de 140 URLs apontam para `dados.cvm.gov.br`) e uma falha de rede não é um defeito
+do diff. Na CI, o workflow semanal `docstring-urls.yaml` (segundas, não bloqueante, também via
+`workflow_dispatch`) roda `bin/test_urls_docstrings.sh src` com `URL_REPORT_FILE` definido e abre ou
+atualiza **uma** issue "Dead URLs in docstrings", com duas tabelas: links mortos (3xx/4xx) e links
+inalcançáveis (sem resposta ou 5xx, que podem ser do runner e não do link); sem problemas, fecha a issue.
+Esta é uma exceção consciente à paridade hook/CI: o gate existe só na CI semanal.
 
 O script guarda o veredito de cada URL em `$(git rev-parse --git-common-dir)/url_check_cache`
-(compartilhado entre worktrees; `URL_CACHE_DIR` sobrescreve): sucessos valem 1 semana, falhas 3xx/4xx 1 dia,
-e respostas 5xx ou sem status (offline) nunca são cacheadas. Com `URL_REPORT_FILE` definido, cada link
-morto vira uma linha `status<TAB>arquivo:linha<TAB>url` e o script sai com 0; sem ele, sai com 1. Uma falha
-real do script (por exemplo, o arquivo de relatório não gravável) sai com código diferente de zero nos dois
-modos. Sem argumentos varre a árvore toda; com argumentos, os `.py` passados e, para cada diretório,
-todos os `.py` dentro dele.
+(compartilhado entre worktrees; `URL_CACHE_DIR` sobrescreve): sucessos valem 1 semana, falhas 3xx/4xx
+1 dia, e respostas 5xx ou sem status (offline) nunca são cacheadas. Com `URL_REPORT_FILE` definido,
+cada ocorrência de um link problemático vira uma linha `status<TAB>arquivo:linha<TAB>url` (a URL é
+sondada uma vez, mas todas as suas posições são listadas) e o script sai com 0; sem ele, sai com 1.
+Um caminho inexistente, ou uma varredura que não encontra nenhum `.py` quando se pede a árvore ou um
+diretório, sai com 2 nos dois modos, para que a CI nunca declare uma varredura vazia como limpa nem feche
+a issue. O mesmo vale para uma falha real do script (por exemplo, relatório não gravável). Sem
+argumentos varre a árvore toda; com argumentos, os `.py` passados e, para cada diretório, todos os `.py`
+dentro dele.

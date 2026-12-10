@@ -138,6 +138,7 @@ check_url() {
 
 STR_SEEN_URLS=$'\n'
 INT_URL_ERRORS=0
+INT_FILES_SCANNED=0
 
 report_url_status() {
 	local str_file="$1" int_line_num="$2" str_url="$3" str_status_code="$4"
@@ -160,18 +161,21 @@ report_url_status() {
 
 check_urls_in_line() {
 	local str_file="$1" int_line_num="$2" str_line="$3"
-	local str_url str_status_code
+	local str_url str_status_code str_known
 
 	while [[ "$str_line" =~ (https?://[a-zA-Z0-9./?=_%:-]+[a-zA-Z0-9./?=_%:-]) ]]; do
 		str_url="${BASH_REMATCH[1]}"
 		str_line="${str_line#*"$str_url"}"
 
-		[[ "$STR_SEEN_URLS" == *$'\n'"$str_url"$'\n'* ]] && continue
-		STR_SEEN_URLS+="$str_url"$'\n'
-
 		[[ "$str_url" =~ (https?://[^/]+)$ ]] && continue
 
-		str_status_code=$(check_url "$str_url")
+		if [[ "$STR_SEEN_URLS" == *$'\n'"$str_url"$'\t'* ]]; then
+			str_known="${STR_SEEN_URLS#*$'\n'"$str_url"$'\t'}"
+			str_status_code="${str_known%%$'\n'*}"
+		else
+			str_status_code=$(check_url "$str_url")
+			STR_SEEN_URLS+="$str_url"$'\t'"$str_status_code"$'\n'
+		fi
 		report_url_status "$str_file" "$int_line_num" "$str_url" "$str_status_code"
 	done
 }
@@ -249,15 +253,32 @@ list_python_files() {
 process_python_files() {
 	clean_cache
 
-	local str_file
+	local str_file str_path
+	local bool_expects_files=0
 	STR_SEEN_URLS=$'\n'
 	INT_URL_ERRORS=0
+	INT_FILES_SCANNED=0
+
+	(($# > 0)) || bool_expects_files=1
+	for str_path in "$@"; do
+		if [[ ! -e "$str_path" ]]; then
+			print_status "error" "Path does not exist: $str_path"
+			exit 2
+		fi
+		[[ ! -d "$str_path" ]] || bool_expects_files=1
+	done
 
 	print_status "info" "Scanning Python docstrings for URLs ($# path argument(s); none = whole tree)..."
 
 	while IFS= read -r -d '' str_file; do
+		INT_FILES_SCANNED=$((INT_FILES_SCANNED + 1))
 		scan_file_for_urls "$str_file"
 	done < <(list_python_files "$@")
+
+	if ((bool_expects_files && INT_FILES_SCANNED == 0)); then
+		print_status "error" "No Python files found under the given paths; refusing to report a clean scan"
+		exit 2
+	fi
 
 	if [[ $INT_URL_ERRORS -eq 0 ]]; then
 		print_status "success" "All docstring URLs are reachable"

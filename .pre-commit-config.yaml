@@ -385,6 +385,7 @@ repos:
         entry: bash bin/test_urls_docstrings.sh
         stages: [manual]
         language: system
+        require_serial: true
         types:
           - file
         verbose: true
