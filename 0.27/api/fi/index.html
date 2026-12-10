@@ -1,0 +1,4303 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Biblioteca Python para os padrões de arquivo XML regulatórios da CVM.">
+      
+      
+      
+        <link rel="canonical" href="https://guilhermegor.github.io/opendata-cvm/0.27/api/fi/">
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../fundos_estruturados/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Fundos de Investimento (fi) - opendata-cvm</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fundos-de-investimento-fi" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../.." title="opendata-cvm" class="md-header__button md-logo" aria-label="opendata-cvm" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            opendata-cvm
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fundos de Investimento (fi)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/opendata-cvm" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../ingestion/" class="md-tabs__link">
+          
+  
+  
+  Leitura (← CVM)
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="opendata-cvm" class="md-nav__button md-logo" aria-label="opendata-cvm" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    opendata-cvm
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/opendata-cvm" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leitura (← CVM)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Leitura (← CVM)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/informe_diario/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Diário FIF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CDA FIF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/lamina_carteira/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lâmina carteira FIF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/lamina/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lâmina FIF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/eventual_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eventual FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/entrega_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entrega FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/balancete_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Balancete FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/compl_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complemento FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/perfil_mensal_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Perfil Mensal FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/extrato_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extrato FI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cadastro_fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Fundos (CAD/FI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/registro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Registro RCVM 175
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cad_fi_hist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CAD/FI histórico
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_fidc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal FIDC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_fii/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal FII
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/dfin_fii/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DFIN FII
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_trimestral_fii/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Trimestral FII
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_anual_fii/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Anual FII
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_fip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informes periódicos FIP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_fiagro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal FIAGRO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/fie/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FIE (balancete, balanço, medidas)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/securit_cepac_flat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DFIN Securit (CRA/CRI) + Emissor CEPAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_ots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal OTS (Securitização)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_cra/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal CRA (Securitização)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/inf_mensal_cri/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Informe Mensal CRI (Securitização)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/auditor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Auditores (AUDITOR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/agente_fiduc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Agentes Fiduciários (AGENTE_FIDUC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/ato_declr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atos Declaratórios (ATO_DECLR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/agente_auton/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Agentes Autônomos (AGENTE_AUTON)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/invnr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Repres. de Inv. Não Residentes (INVNR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/intermed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Intermediários (INTERMED)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/adm_cart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Administradores de Carteira (ADM_CART)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/consultor_vlmob/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Consultores de Valores Mobiliários (CONSULTOR_VLMOB)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/adm_fii/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Administradores de FII (ADM_FII)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cia_estrang/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Companhias Estrangeiras (CIA_ESTRANG)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cia_incent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Companhias Incentivadas (CIA_INCENT)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/coord_oferta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Coordenadores de Oferta (COORD_OFERTA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/crowdfunding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Plataformas de Crowdfunding (CROWDFUNDING)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/oferta_distrib/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ofertas de Distribuição (OFERTA/DISTRIB)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/processo_sancionador/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processo Sancionador (PROCESSO/SANCIONADOR)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cia_aberta_cad/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastro de Companhias Abertas (CIA_ABERTA/CAD)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/ipe_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias Abertas — IPE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/vlmo_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias Abertas — VLMO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/fca_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias Abertas — FCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/cgvn_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias Abertas — CGVN
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/fre_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias Abertas — FRE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/dfp_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DFP Companhias Abertas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/itr_cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ITR Companhias Abertas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/recompra_acoes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recompra de Ações
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/meta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    META (metadados da CVM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/contract_drift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deriva de contrato (job semanal)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ingestion/portal_completeness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Completude do portal (job semanal)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundos de Investimento (fi)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundos de Investimento (fi)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#informediarioreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        InformeDiarioReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="InformeDiarioReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#informediarioreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        InformeDiarioReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cdareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CdaReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CdaReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CdaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laminacarteirareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaCarteiraReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LaminaCarteiraReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#laminacarteirareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaCarteiraReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laminareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LaminaReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#laminareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#entregafireader-entregafidiarioreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EntregaFiReader · EntregaFiDiarioReader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eventualfireader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EventualFiReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EventualFiReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#eventualfireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EventualFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#balancetefireader-balancetefipre202311reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BalanceteFiReader · BalanceteFiPre202311Reader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complfireader-complfiinfreader-complfiinfcotstreader-complfiprestreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ComplFiReader · ComplFiInfReader · ComplFiInfCotstReader · ComplFiPrestReader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#perfilmensalreader-perfilmensalpre175reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PerfilMensalReader · PerfilMensalPre175Reader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PerfilMensalReader · PerfilMensalPre175Reader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#perfilmensalreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PerfilMensalReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extratofireader-extratofipre2020reader-extratofisnapshotreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExtratoFiReader · ExtratoFiPre2020Reader · ExtratoFiSnapshotReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ExtratoFiReader · ExtratoFiPre2020Reader · ExtratoFiSnapshotReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#extratofireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExtratoFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cadastrofireader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CadastroFiReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cadastrofireaderpath_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiReader(path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#registrofundoreader-registroclassereader-registrosubclassereader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RegistroFundoReader · RegistroClasseReader · RegistroSubclasseReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RegistroFundoReader · RegistroClasseReader · RegistroSubclasseReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registrofundoreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-classe-e-subclasse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RegistroFundoReader(path_raw=None, retry_policy=None, cls_logger=None) (idem para Classe e Subclasse)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cadastrofihistreader-19-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiHist*Reader (19 readers)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CadastroFiHist*Reader (19 readers)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cadastrofihistsitreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-os-outros-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiHistSitReader(path_raw=None, retry_policy=None, cls_logger=None) (idem para os outros 18)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fundos_estruturados/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundos estruturados
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../securitizacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Securitização e CEPAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prestadores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prestadores de serviço
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ofertas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ofertas e crowdfunding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cadastros_e_atos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastros avulsos e atos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias abertas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../meta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    META
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Importação e extensão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Perguntas frequentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançamento do 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Segurança das dependências
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../template-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atualizações do template
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de versões
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#informediarioreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        InformeDiarioReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="InformeDiarioReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#informediarioreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        InformeDiarioReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cdareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CdaReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CdaReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CdaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laminacarteirareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaCarteiraReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LaminaCarteiraReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#laminacarteirareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaCarteiraReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laminareader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LaminaReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#laminareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LaminaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s30-pddataframe_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=30) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#entregafireader-entregafidiarioreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EntregaFiReader · EntregaFiDiarioReader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eventualfireader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EventualFiReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EventualFiReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#eventualfireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EventualFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#balancetefireader-balancetefipre202311reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BalanceteFiReader · BalanceteFiPre202311Reader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complfireader-complfiinfreader-complfiinfcotstreader-complfiprestreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ComplFiReader · ComplFiInfReader · ComplFiInfCotstReader · ComplFiPrestReader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#perfilmensalreader-perfilmensalpre175reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PerfilMensalReader · PerfilMensalPre175Reader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PerfilMensalReader · PerfilMensalPre175Reader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#perfilmensalreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PerfilMensalReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extratofireader-extratofipre2020reader-extratofisnapshotreader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExtratoFiReader · ExtratoFiPre2020Reader · ExtratoFiSnapshotReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ExtratoFiReader · ExtratoFiPre2020Reader · ExtratoFiSnapshotReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#extratofireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExtratoFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cadastrofireader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CadastroFiReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cadastrofireaderpath_rawnone-retry_policynone-cls_loggernone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiReader(path_raw=None, retry_policy=None, cls_logger=None)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#registrofundoreader-registroclassereader-registrosubclassereader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RegistroFundoReader · RegistroClasseReader · RegistroSubclasseReader
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RegistroFundoReader · RegistroClasseReader · RegistroSubclasseReader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registrofundoreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-classe-e-subclasse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RegistroFundoReader(path_raw=None, retry_policy=None, cls_logger=None) (idem para Classe e Subclasse)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cadastrofihistreader-19-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiHist*Reader (19 readers)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CadastroFiHist*Reader (19 readers)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cadastrofihistsitreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-os-outros-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CadastroFiHistSitReader(path_raw=None, retry_policy=None, cls_logger=None) (idem para os outros 18)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readint_timeout_s60-pddataframe_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read(int_timeout_s=60) -&gt; pd.DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fundos-de-investimento-fi"><strong>Fundos de Investimento (<code>fi</code>)</strong><a class="headerlink" href="#fundos-de-investimento-fi" title="Permanent link">&para;</a></h1>
+<p>Portal root <code>fi/</code> — Fundos de Investimento: documentos periódicos (<code>FI/DOC</code>) e cadastro (<code>FI/CAD</code>).</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../">Referência da API</a> · <a href="../reference/">Importação e extensão</a> · <a href="../../usage/">Uso</a></p>
+</blockquote>
+<hr />
+<h4 id="informediarioreader"><code>InformeDiarioReader</code><a class="headerlink" href="#informediarioreader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.InformeDiarioReader</code></p>
+<p>Lê o dump mensal de <em>open-data</em> do Informe Diário de fundos (<code>inf_diario_fi_AAAAMM</code>) e o devolve
+como um <code>DataFrame</code> tipado e validado por contrato.</p>
+<h5 id="informediarioreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>InformeDiarioReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#informediarioreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do mês de referência (só ano/mês selecionam o dump). Padrão: hoje. O mês corrente pode ainda não estar publicado — use um mês passado para dados completos.</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o artefato bruto (o <code>.zip</code> baixado e o CSV extraído), para a camada <em>bronze</em> de um <em>datalake</em>. Criado junto com os pais. Padrão <code>None</code>: usa um diretório temporário e descarta tudo.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável (<code>log_message(msg, level)</code>). Padrão: um <code>LogEmitter</code> sobre a stdlib.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s30-pddataframe"><code>read(int_timeout_s=30) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s30-pddataframe" title="Permanent link">&para;</a></h5>
+<p>Baixa, descompacta e faz o parse do mês de referência. Valida o contrato (colunas obrigatórias +
+coluna de CNPJ coercível) antes de aplicar os tipos declarados. Colunas monetárias são mantidas
+como <strong>texto exato</strong> (nunca <code>float</code>); <code>DT_COMPTC</code> vira <code>date</code>; <code>NR_COTST</code> usa <code>Int64</code> (nulável).</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int_timeout_s</code></td>
+<td><code>int</code></td>
+<td>Timeout de socket do download, em segundos. Padrão <code>30</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Levanta <code>OSError</code> (falha de download), <code>ContractError</code> (CSV viola o contrato) ou <code>ValueError</code>
+(o ZIP não contém CSV).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">InformeDiarioReader</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">InformeDiarioReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span></code></pre></div>
+<h4 id="cdareader"><code>CdaReader</code><a class="headerlink" href="#cdareader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.CdaReader</code></p>
+<p>Lê o dump mensal de <em>open-data</em> do CDA (<code>cda_fi_AAAAMM</code>), consolida os blocos de ativos
+<code>BLC_1</code>…<code>BLC_8</code> numa única granularidade (fundo × data × ativo) e traz o <code>VL_PATRIM_LIQ</code> do fundo
+junto de cada posição, via <em>left join</em> do membro <code>PL</code>.</p>
+<h5 id="cdareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>CdaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#cdareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do mês de referência. Padrão: hoje.</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o artefato bruto (o <code>.zip</code> e todos os CSVs extraídos). Padrão <code>None</code>: diretório temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável. Recebe o <code>warning</code> de cobertura do <code>PL</code>.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s30-pddataframe_1"><code>read(int_timeout_s=30) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s30-pddataframe_1" title="Permanent link">&para;</a></h5>
+<p>Devolve uma linha por posição em carteira, com a coluna sintética <code>BLOCO</code> (<code>BLC_1</code>…<code>BLC_8</code>) e a
+coluna <code>VL_PATRIM_LIQ</code>. As colunas específicas de um bloco ficam nulas nas linhas dos demais. O
+membro <code>cda_fie</code> é ignorado — é um <em>layout</em> distinto.</p>
+<p>Se um fundo da carteira não constar de <code>PL</code>, o <code>VL_PATRIM_LIQ</code> fica nulo e o leitor <strong>emite um
+<code>warning</code> nomeando os CNPJs</strong> em vez de falhar — você não perde as demais linhas boas do mês.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int_timeout_s</code></td>
+<td><code>int</code></td>
+<td>Timeout de socket do download, em segundos. Padrão <code>30</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Levanta <code>OSError</code> (falha de download), <code>ContractError</code> (CSV viola o contrato), <code>ValueError</code> (o ZIP
+não contém bloco <code>BLC_*</code> ou membro <code>PL</code>) ou <code>pandas.errors.MergeError</code> (o <code>PL</code> não tem uma linha
+por fundo/data).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">CdaReader</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">CdaReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">df_</span><span class="p">[</span><span class="s2">&quot;PCT_PL&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_</span><span class="p">[</span><span class="s2">&quot;VL_MERC_POS_FINAL&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">Decimal</span><span class="p">)</span> <span class="o">/</span> <span class="n">df_</span><span class="p">[</span><span class="s2">&quot;VL_PATRIM_LIQ&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">Decimal</span><span class="p">)</span>
+</span></code></pre></div>
+<h4 id="laminacarteirareader"><code>LaminaCarteiraReader</code><a class="headerlink" href="#laminacarteirareader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.LaminaCarteiraReader</code></p>
+<p>Lê o membro <code>lamina_fi_carteira_AAAAMM</code> do dump mensal da Lâmina (<code>lamina_fi_AAAAMM.zip</code>) e devolve
+a alocação de cada fundo <strong>por tipo de ativo</strong>. Complementa o <code>CdaReader</code>: este traz o percentual
+por classe de ativo, aquele a posição título a título.</p>
+<h5 id="laminacarteirareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>LaminaCarteiraReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#laminacarteirareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do mês de referência. Padrão: hoje.</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o artefato bruto (o <code>.zip</code> e todos os CSVs extraídos, não só o membro lido). Padrão <code>None</code>: diretório temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s30-pddataframe_2"><code>read(int_timeout_s=30) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s30-pddataframe_2" title="Permanent link">&para;</a></h5>
+<p>Devolve uma linha por fundo × <code>TP_ATIVO</code>, com <code>PR_PL_ATIVO</code> — o percentual <strong>sinalizado</strong> do
+patrimônio líquido, como texto exato da CVM. Os totais por fundo <strong>não</strong> somam 100: alavancagem e
+posições vendidas são comuns (em 2025-04, de -37,08 a 1123,00). Os membros irmãos do ZIP
+(<code>lamina_fi_*</code>, <code>lamina_fi_rentab_*</code>) são ignorados.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int_timeout_s</code></td>
+<td><code>int</code></td>
+<td>Timeout de socket do download, em segundos. Padrão <code>30</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Levanta <code>OSError</code> (falha de download), <code>ContractError</code> (CSV viola o contrato) ou <code>ValueError</code> (o ZIP
+não contém o membro <code>lamina_fi_carteira_*</code>).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaminaCarteiraReader</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">LaminaCarteiraReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">df_</span><span class="p">[</span><span class="s2">&quot;PCT&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_</span><span class="p">[</span><span class="s2">&quot;PR_PL_ATIVO&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">Decimal</span><span class="p">)</span>
+</span></code></pre></div>
+<h4 id="laminareader"><code>LaminaReader</code><a class="headerlink" href="#laminareader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.LaminaReader</code></p>
+<p>Lê o membro <code>lamina_fi_AAAAMM</code> do dump mensal da Lâmina (<code>lamina_fi_AAAAMM.zip</code>) — a lâmina
+propriamente dita — e devolve uma linha por classe de fundo, com as suas <strong>78 colunas</strong>. Lê um
+membro <strong>diferente</strong> do mesmo ZIP que o <code>LaminaCarteiraReader</code>.</p>
+<h5 id="laminareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>LaminaReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#laminareaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do mês de referência. Padrão: hoje.</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o artefato bruto (o <code>.zip</code> e todos os CSVs extraídos). Padrão <code>None</code>: diretório temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s30-pddataframe_3"><code>read(int_timeout_s=30) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s30-pddataframe_3" title="Permanent link">&para;</a></h5>
+<p>Devolve uma linha por classe de fundo. As quatro colunas <code>DT_*</code> viram <code>datetime.date</code> (vazio →
+<code>NaT</code>); as outras 74 são texto exato da CVM. O arquivo é lido com <code>QUOTE_NONE</code>: os campos de texto
+livre contêm aspas soltas que, com o <em>quoting</em> padrão, fundem dois registros.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int_timeout_s</code></td>
+<td><code>int</code></td>
+<td>Timeout de socket do download, em segundos. Padrão <code>30</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Levanta <code>OSError</code> (falha de download), <code>ContractError</code> (CSV viola o contrato) ou <code>ValueError</code> (o ZIP
+não contém o membro <code>lamina_fi_AAAAMM.csv</code>).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaminaReader</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">LaminaReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">df_</span><span class="p">[[</span><span class="s2">&quot;DENOM_SOCIAL&quot;</span><span class="p">,</span> <span class="s2">&quot;TAXA_ADM&quot;</span><span class="p">,</span> <span class="s2">&quot;VL_PATRIM_LIQ&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+</span></code></pre></div>
+<h4 id="entregafireader-entregafidiarioreader"><code>EntregaFiReader</code> · <code>EntregaFiDiarioReader</code><a class="headerlink" href="#entregafireader-entregafidiarioreader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.EntregaFiReader</code> · <code>opendata_cvm.ingestion.fi.EntregaFiDiarioReader</code></p>
+<p>Leem <code>fi_entrega_documento_AAAAMM.zip</code> (<code>FI/DOC/ENTREGA</code>) — o <strong>índice das entregas</strong> de documentos
+dos fundos. <strong>ZIP de 2 membros</strong> (todos os documentos / só <code>DIÁRIO FUNDOS</code>), <strong>mensal</strong>, série
+<code>202501</code>→; 11 colunas idênticas nos dois. <code>date_ref</code> fora da série levanta <code>ValueError</code>. Datas de
+competência viram <code>date</code>; o resto é texto exato. Página completa em
+<a href="../../ingestion/entrega_fi/">Entrega FI</a>.</p>
+<h4 id="eventualfireader"><code>EventualFiReader</code><a class="headerlink" href="#eventualfireader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.EventualFiReader</code></p>
+<p>Lê <code>eventual_fi_AAAA.csv</code> (<code>FI/DOC/EVENTUAL</code>) — o <strong>índice dos documentos eventuais</strong> entregues por
+fundos e classes. <strong>CSV solto</strong> (não ZIP), <strong>particionado por ano</strong>; 11 colunas, 186.453 linhas em
+2025. Página completa em <a href="../../ingestion/eventual_fi/">EVENTUAL FI</a>.</p>
+<blockquote>
+<p>⚠️ <strong>É um índice, não o documento.</strong> <code>LINK_ARQ</code> aponta para o arquivo no portal <em>fundosweb</em> da
+CVM e volta <strong>como texto, não seguido</strong>.</p>
+<p>⚠️ <strong>Não é cópia do <code>DfinFiiReader</code>.</strong> Os dois são índices anuais de documentos em CSV solto, e
+<strong>7 colunas significam a mesma coisa com nomes todos diferentes</strong> (<code>TP_FUNDO_CLASSE</code> ×
+<code>Tipo_Fundo_Classe</code>, <code>DT_COMPTC</code> × <code>Data_Referencia</code>, <code>LINK_ARQ</code> × <code>Link_Download</code>, …).
+Paralelismo semântico <strong>não</strong> é regra de nomenclatura; anti-cópia pinada por teste.</p>
+<p>⚠️ <strong><code>ID_DOC</code> é <code>int</code> na META e fica <code>str</code></strong> — identificador não é quantidade, e um tipo numérico
+apaga zero à esquerda em silêncio.</p>
+</blockquote>
+<h5 id="eventualfireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>EventualFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#eventualfireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do <strong>ano</strong> de referência (só o ano é lido). Padrão: hoje.</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o <code>.csv</code> bruto. Padrão <code>None</code>: diretório temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader.</td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s60-pddataframe"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe" title="Permanent link">&para;</a></h5>
+<p>Uma linha por documento entregue no ano. <code>DT_COMPTC</code> e <code>DT_RECEB</code> viram <code>datetime.date</code>; todo o
+resto é texto exato. Quatro colunas chegam <strong>parcialmente vazias</strong> (<code>ID_SUBCLASSE</code>,
+<code>RESULTADO_AUDITORIA</code>, <code>ID_DOC</code>, <code>NM_ARQ</code>) porque dependem do tipo de documento — vazio volta
+vazio, sem placeholder. <strong>Nenhuma chave única é afirmada.</strong></p>
+<p>Levanta <code>OSError</code> (falha de download) ou <code>ContractError</code> (CSV viola o contrato).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventualFiReader</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">EventualFiReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">df_</span><span class="p">[[</span><span class="s2">&quot;CNPJ_FUNDO_CLASSE&quot;</span><span class="p">,</span> <span class="s2">&quot;TP_DOC&quot;</span><span class="p">,</span> <span class="s2">&quot;DT_COMPTC&quot;</span><span class="p">,</span> <span class="s2">&quot;LINK_ARQ&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+</span></code></pre></div>
+<h4 id="balancetefireader-balancetefipre202311reader"><code>BalanceteFiReader</code> · <code>BalanceteFiPre202311Reader</code><a class="headerlink" href="#balancetefireader-balancetefipre202311reader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.BalanceteFiReader</code> · <code>opendata_cvm.ingestion.fi.BalanceteFiPre202311Reader</code></p>
+<p>Leem <code>balancete_fi_AAAAMM.zip</code> (<code>FI/DOC/BALANCETE</code>) — o <strong>balancete mensal</strong> do fundo/classe, uma
+linha por conta. <strong>ZIP de 1 membro</strong>, <strong>particionado por mês</strong> (série <code>201501</code>→); 6 colunas /
+2.191.291 linhas em 2026-09. <strong>Dois schemas, corte medido em <code>202311</code></strong> (5 colunas com
+<code>CNPJ_FUNDO</code> antes; <code>TP_FUNDO_CLASSE</code> + <code>CNPJ_FUNDO_CLASSE</code> depois). Pedir o mês do outro regime
+levanta <code>ValueError</code> nomeando o irmão. <code>VL_SALDO_BALCTE</code> fica texto exato. Página completa em
+<a href="../../ingestion/balancete_fi/">Balancete FI</a>.</p>
+<h4 id="complfireader-complfiinfreader-complfiinfcotstreader-complfiprestreader"><code>ComplFiReader</code> · <code>ComplFiInfReader</code> · <code>ComplFiInfCotstReader</code> · <code>ComplFiPrestReader</code><a class="headerlink" href="#complfireader-complfiinfreader-complfiinfcotstreader-complfiprestreader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.ComplFiReader</code> · <code>ComplFiInfReader</code> · <code>ComplFiInfCotstReader</code> · <code>ComplFiPrestReader</code></p>
+<p>Leem os 4 membros de <code>compl_fi_AAAAMM.zip</code> (<code>FI/DOC/COMPL</code>) — informações complementares dos
+fundos. <strong>Mensal</strong>, série <strong>fechada</strong> <code>201801</code>–<code>201904</code>; cabeçalhos idênticos nos 16 meses (20/6/7/5
+colunas). Só <code>DT_COMPTC</code> é data; o resto é texto exato. <code>date_ref</code> fora da janela levanta
+<code>ValueError</code>. Página completa em <a href="../../ingestion/compl_fi/">Complemento FI</a>.</p>
+<h4 id="perfilmensalreader-perfilmensalpre175reader"><code>PerfilMensalReader</code> · <code>PerfilMensalPre175Reader</code><a class="headerlink" href="#perfilmensalreader-perfilmensalpre175reader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.PerfilMensalReader</code> · <code>opendata_cvm.ingestion.fi.PerfilMensalPre175Reader</code></p>
+<p>Leem <code>perfil_mensal_fi_AAAAMM.csv</code> (<code>FI/DOC/PERFIL_MENSAL</code>) — o <strong>perfil mensal</strong> do fundo/classe:
+composição de cotistas por categoria, VaR e estresse, nocionais de derivativos e os blocos de
+concentração por comitente e por emissor. <strong>CSV solto</strong> (não ZIP), <strong>particionado por mês</strong>; 107
+colunas / 24.832 linhas / 13,19 MB em 2025-06. Página completa em
+<a href="../../ingestion/perfil_mensal_fi/">Perfil Mensal FI</a>.</p>
+<p>É a leitura do Perfil Mensal — o dump aberto (não o XML de envio, que vive no pacote separado
+<code>layouts-cvm</code>), então declara o seu próprio <code>FileContract</code>.</p>
+<blockquote>
+<p>⚠️⚠️ <strong>Um padrão de nome, dois schemas.</strong> A RCVM 175 trocou o bloco-chave no meio da série:
+<code>CNPJ_FUNDO</code> (<strong>106</strong> colunas, até <strong><code>202311</code></strong>) virou <code>TP_FUNDO_CLASSE</code> + <code>CNPJ_FUNDO_CLASSE</code>
+(<strong>107</strong>, a partir de <strong><code>202312</code></strong>). <strong>As outras 105 colunas são idênticas</strong> — por isso são dois
+readers com um contract cada, cada um pinado ao seu próprio header publicado. Pedir a um reader um
+mês do outro regime <strong>levanta <code>ValueError</code> nomeando o irmão</strong>, antes de baixar 13 MB.</p>
+<p>⚠️ <strong>Só <code>CNPJ_FUNDO_CLASSE</code>/<code>CNPJ_FUNDO</code> é coluna de CNPJ.</strong> As 6 colunas <code>CPF_CNPJ_*</code>
+(<code>COMITENTE_1..3</code>, <code>EMISSOR_1..3</code>) guardam <strong>CPF ou CNPJ</strong> — a irmã <code>PF_PJ_*</code> é que diz qual, e o
+caso <code>PF</code> ocorre na fonte — então ficam fora de <code>tuple_cnpj_cols</code>. São dado pessoal: as fixtures
+são header-only.</p>
+<p>⚠️ <strong>As 5 colunas <code>CENARIO_FPR_*</code> parecem numéricas e não são</strong> — trazem <code>-0,0004</code> (vírgula
+decimal) misturado a texto livre, e a META as declara <code>varchar(150)</code>. E <code>NR_DIA_CEM_PERC</code> /
+<code>NR_DIA_CINQU_PERC</code> são <code>numeric(14,4)</code> apesar do prefixo <code>NR_</code>.</p>
+</blockquote>
+<h5 id="perfilmensalreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>PerfilMensalReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#perfilmensalreaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do <strong>mês</strong> de referência (só ano e mês são lidos). Padrão: hoje no regime aberto, e o <strong>último mês coberto</strong> no regime encerrado (<code>PerfilMensalPre175Reader</code> → <code>202311</code>).</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o <code>.csv</code> bruto. Padrão <code>None</code>: diretório temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader.</td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<p><code>PerfilMensalPre175Reader</code> tem a mesma assinatura.</p>
+<h5 id="readint_timeout_s60-pddataframe_1"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe_1" title="Permanent link">&para;</a></h5>
+<p>Uma linha por fundo/classe no mês. <code>DT_COMPTC</code> e <code>DT_COTA_TAXA_PERFM</code> viram <code>datetime.date</code>; todo o
+resto é <strong>texto exato</strong> — as 53 colunas <code>numeric</code> (escalas 1/2/4) e as 17 <code>int</code> preservam o decimal
+publicado para um <code>Decimal</code> a jusante. <code>DT_COTA_TAXA_PERFM</code> chega ~84% vazia (vazio volta vazio) e
+traz sentinelas <code>1900-01-01</code>/<code>1901-01-01</code>, devolvidas como publicadas. Seis colunas chegam <strong>100%
+vazias</strong> em 2025-06 — vazio é propriedade do mês, não do schema. <strong>Nenhuma chave única é afirmada.</strong></p>
+<p>Levanta <code>ValueError</code> (mês fora do regime do reader), <code>OSError</code> (falha de download) ou <code>ContractError</code>
+(CSV viola o contrato).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">PerfilMensalPre175Reader</span><span class="p">,</span> <span class="n">PerfilMensalReader</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">PerfilMensalReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">df_</span><span class="p">[[</span><span class="s2">&quot;CNPJ_FUNDO_CLASSE&quot;</span><span class="p">,</span> <span class="s2">&quot;DT_COMPTC&quot;</span><span class="p">,</span> <span class="s2">&quot;PR_VAR_CARTEIRA&quot;</span><span class="p">,</span> <span class="s2">&quot;NR_COTST_PF_VAREJO&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">df_pre</span> <span class="o">=</span> <span class="n">PerfilMensalPre175Reader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2023</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="nb">print</span><span class="p">(</span><span class="n">df_pre</span><span class="p">[[</span><span class="s2">&quot;CNPJ_FUNDO&quot;</span><span class="p">,</span> <span class="s2">&quot;DT_COMPTC&quot;</span><span class="p">,</span> <span class="s2">&quot;PR_VAR_CARTEIRA&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+</span></code></pre></div>
+<h4 id="extratofireader-extratofipre2020reader-extratofisnapshotreader"><code>ExtratoFiReader</code> · <code>ExtratoFiPre2020Reader</code> · <code>ExtratoFiSnapshotReader</code><a class="headerlink" href="#extratofireader-extratofipre2020reader-extratofisnapshotreader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.ExtratoFiReader</code> · <code>…ExtratoFiPre2020Reader</code> · <code>…ExtratoFiSnapshotReader</code></p>
+<p>Leem o <strong>Extrato das Informações sobre o Fundo</strong> (<code>FI/DOC/EXTRATO</code>) — condições cadastrais, taxas,
+uso de derivativos e os limites <code>PR_*_MIN</code>/<code>PR_*_MAX</code> por tipo de ativo. Página completa em
+<a href="../../ingestion/extrato_fi/">Extrato FI</a>.</p>
+<blockquote>
+<p>⚠️⚠️ <strong>O dataset publica DOIS artefatos.</strong> <code>extrato_fi_AAAA.csv</code> (anual) traz <strong>toda</strong> entrega do
+ano; <code>extrato_fi.csv</code> (URL fixa, sem ano) é um <strong>snapshot</strong>: <strong>uma linha por fundo/classe</strong>, o
+extrato mais recente de cada um — 38.454 linhas / 38.454 <code>CNPJ_FUNDO_CLASSE</code> distintos, medido.
+É o único artefato do acervo em que a chave é única — mas <strong>a biblioteca não a impõe</strong>: é
+propriedade <strong>medida da fonte</strong>, documentada, não validada no <code>read()</code>. E <strong>não</strong> vale para o
+anual, cujo grão é a entrega.</p>
+<p>⚠️⚠️ <strong>A série anual tem dois schemas e o corte NÃO é RCVM 175.</strong> <code>CNPJ_FUNDO</code> (<strong>116</strong> cols, até
+<strong>2019</strong>) → <code>TP_FUNDO_CLASSE</code> + <code>CNPJ_FUNDO_CLASSE</code> (<strong>117</strong>, de <strong>2020</strong>). A RCVM 175 é de
+dez/2022, então a norma não é a causa — daí o nome <code>Pre2020</code>, medido, e não <code>Pre175</code>. As outras
+<strong>115 colunas são idênticas</strong>; cada contrato é pinado ao seu próprio header. Pedir a um reader um
+ano do outro regime levanta <code>ValueError</code> nomeando o irmão.</p>
+<p>⚠️ <strong>Só <code>DT_COMPTC</code> é data</strong> (1 de 117 na META). <code>PRAZO</code> é <code>varchar</code> com <code>DD/MM/YYYY</code> e fica
+<strong>texto</strong> — coagir misparsearia dia/mês. As 82 colunas numéricas ficam texto exato: algumas têm
+<strong>12 casas decimais</strong>.</p>
+</blockquote>
+<h5 id="extratofireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone"><code>ExtratoFiReader(date_ref=None, path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#extratofireaderdate_refnone-path_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date_ref</code></td>
+<td><code>datetime.date \| None</code></td>
+<td>Qualquer dia do <strong>ano</strong> de referência (só o ano é lido). Padrão: hoje no regime aberto, <strong>2019</strong> no encerrado (<code>ExtratoFiPre2020Reader</code>).</td>
+</tr>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o <code>.csv</code> bruto. Padrão <code>None</code>: temporário, descartado.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download.</td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<p><code>ExtratoFiPre2020Reader</code> tem a mesma assinatura. <strong><code>ExtratoFiSnapshotReader</code> NÃO aceita <code>date_ref</code></strong>
+— a URL é fixa, e um período de referência seria uma mentira na assinatura.</p>
+<h5 id="readint_timeout_s60-pddataframe_2"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe_2" title="Permanent link">&para;</a></h5>
+<p>Anual: uma linha por extrato entregue no ano (<strong>nenhuma chave única</strong>). Snapshot: <strong>uma linha por
+fundo/classe</strong>. <code>DT_COMPTC</code> vira <code>datetime.date</code>; todo o resto é texto exato.</p>
+<p>Levanta <code>ValueError</code> (ano fora do regime), <code>OSError</code> (falha de download) ou <code>ContractError</code>.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExtratoFiReader</span><span class="p">,</span> <span class="n">ExtratoFiSnapshotReader</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">ExtratoFiSnapshotReader</span><span class="p">()</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">df_</span><span class="p">[[</span><span class="s2">&quot;CNPJ_FUNDO_CLASSE&quot;</span><span class="p">,</span> <span class="s2">&quot;DT_COMPTC&quot;</span><span class="p">,</span> <span class="s2">&quot;TAXA_ADM&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">df_2025</span> <span class="o">=</span> <span class="n">ExtratoFiReader</span><span class="p">(</span><span class="n">date_ref</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">15</span><span class="p">))</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span></code></pre></div>
+<h4 id="cadastrofireader"><code>CadastroFiReader</code><a class="headerlink" href="#cadastrofireader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.CadastroFiReader</code></p>
+<p>Lê <code>cad_fi.csv</code>, o <strong>retrato do estado atual</strong> do cadastro de fundos. Como todo
+snapshot, é <strong>sem <code>date_ref</code></strong>: o artefato não é particionado por mês.</p>
+<h5 id="cadastrofireaderpath_rawnone-retry_policynone-cls_loggernone"><code>CadastroFiReader(path_raw=None, retry_policy=None, cls_logger=None)</code><a class="headerlink" href="#cadastrofireaderpath_rawnone-retry_policynone-cls_loggernone" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o retrato. A CVM sobrescreve o arquivo no lugar, então o que não for gravado <strong>não pode ser recuperado</strong>.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s60-pddataframe_3"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe_3" title="Permanent link">&para;</a></h5>
+<p>Devolve uma linha por entrada do cadastro (46.809 × 41 hoje). <strong>Não é indexado por
+<code>CNPJ_FUNDO</code></strong>: um fundo mantém o CNPJ ao migrar de regime e reaparece com novo <code>TP_FUNDO</code> e
+<code>CD_CVM</code>, então um <code>merge</code> só por essa coluna multiplica linhas. As nove colunas <code>DT_*</code> viram
+<code>datetime.date</code> (vazio → <code>NaT</code>); as demais são texto exato. <code>SIT</code> é <code>CANCELADA</code> na maioria das
+linhas — filtre antes de tratar como fundos vivos.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int_timeout_s</code></td>
+<td><code>int</code></td>
+<td>Timeout de socket, em segundos. Padrão <code>60</code> (o arquivo tem ~18 MB e não é zipado).</td>
+</tr>
+</tbody>
+</table>
+<p>Levanta <code>OSError</code> (falha de download) ou <code>ContractError</code> (CSV viola o contrato).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">CadastroFiReader</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">df_</span> <span class="o">=</span> <span class="n">CadastroFiReader</span><span class="p">()</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">ativos</span> <span class="o">=</span> <span class="n">df_</span><span class="p">[</span><span class="n">df_</span><span class="p">[</span><span class="s2">&quot;SIT&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;EM FUNCIONAMENTO NORMAL&quot;</span><span class="p">]</span>
+</span></code></pre></div>
+<h4 id="registrofundoreader-registroclassereader-registrosubclassereader"><code>RegistroFundoReader</code> · <code>RegistroClasseReader</code> · <code>RegistroSubclasseReader</code><a class="headerlink" href="#registrofundoreader-registroclassereader-registrosubclassereader" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.RegistroFundoReader</code> · <code>…RegistroClasseReader</code> · <code>…RegistroSubclasseReader</code></p>
+<p>Lêem os três membros de <code>registro_fundo_classe.zip</code> — o cadastro pós-<strong>Resolução CVM 175</strong>, na
+hierarquia <code>fundo → classe → subclasse</code>. É onde estão os fundos <strong>vivos</strong> (o <code>registro_fundo</code> tinha
+~34 mil <code>Em Funcionamento Normal</code>, contra 22 no <code>cad_fi.csv</code>). Página completa:
+<a href="../../ingestion/registro/">Registro RCVM 175</a>.</p>
+<h5 id="registrofundoreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-classe-e-subclasse"><code>RegistroFundoReader(path_raw=None, retry_policy=None, cls_logger=None)</code> (idem para Classe e Subclasse)<a class="headerlink" href="#registrofundoreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-classe-e-subclasse" title="Permanent link">&para;</a></h5>
+<p>Como o <code>CadastroFiReader</code>, <strong>sem <code>date_ref</code></strong> (retrato do estado atual). Os três baixam o <strong>mesmo</strong>
+ZIP. Cada <code>read()</code> baixa o ZIP de novo e o grava por cima em <code>path_raw</code>; um reader não reaproveita o arquivo salvo por outro.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o ZIP e os três CSVs. A CVM sobrescreve o arquivo no lugar.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s60-pddataframe_4"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe_4" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Leitor</th>
+<th>Membro</th>
+<th>Colunas</th>
+<th>FK</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RegistroFundoReader</code></td>
+<td><code>registro_fundo.csv</code></td>
+<td>21</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>RegistroClasseReader</code></td>
+<td><code>registro_classe.csv</code></td>
+<td>30</td>
+<td><code>ID_Registro_Fundo</code></td>
+</tr>
+<tr>
+<td><code>RegistroSubclasseReader</code></td>
+<td><code>registro_subclasse.csv</code></td>
+<td>14</td>
+<td><code>ID_Registro_Classe</code></td>
+</tr>
+</tbody>
+</table>
+<p>Os três <strong>não</strong> são unidos num único frame — a hierarquia é um-para-muitos, então um <code>join</code>
+multiplicaria linhas; junte nas chaves substitutas você mesmo. As colunas <code>Data_*</code> viram
+<code>datetime.date</code>; as demais são texto exato. <code>ID_Registro_Fundo</code> <strong>não</strong> é estritamente único
+(re-registro entre regimes). Cada <code>read</code> levanta <code>OSError</code>, <code>ContractError</code> ou <code>ValueError</code> (membro
+ausente).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegistroClasseReader</span><span class="p">,</span> <span class="n">RegistroFundoReader</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">fundos</span> <span class="o">=</span> <span class="n">RegistroFundoReader</span><span class="p">()</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">classes</span> <span class="o">=</span> <span class="n">RegistroClasseReader</span><span class="p">()</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1"># 1.121 chaves de fundo se repetem: escolha uma linha por fundo (aqui, o registro mais recente)</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="c1"># antes do join, ou o `validate` levanta em vez de duplicar classes em silêncio.</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">fundos</span> <span class="o">=</span> <span class="n">fundos</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">&quot;Data_Registro&quot;</span><span class="p">,</span> <span class="n">na_position</span><span class="o">=</span><span class="s2">&quot;first&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="s2">&quot;ID_Registro_Fundo&quot;</span><span class="p">,</span> <span class="n">keep</span><span class="o">=</span><span class="s2">&quot;last&quot;</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="p">)</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="n">fc</span> <span class="o">=</span> <span class="n">classes</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>    <span class="n">fundos</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">&quot;ID_Registro_Fundo&quot;</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;_classe&quot;</span><span class="p">,</span> <span class="s2">&quot;_fundo&quot;</span><span class="p">),</span> <span class="n">validate</span><span class="o">=</span><span class="s2">&quot;many_to_one&quot;</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="p">)</span>
+</span></code></pre></div>
+<h4 id="cadastrofihistreader-19-readers"><code>CadastroFiHist*Reader</code> (19 readers)<a class="headerlink" href="#cadastrofihistreader-19-readers" title="Permanent link">&para;</a></h4>
+<p><code>opendata_cvm.ingestion.fi.CadastroFiHist{Admin,Auditor,Classe,Condom,Controlador,Custodiante,DenomComerc,DenomSocial,DiretorResp,Exclusivo,ExercSocial,Fic,Gestor,PublicoAlvo,Rentab,Sit,TaxaAdm,TaxaPerfm,TribLprazo}Reader</code></p>
+<p>Os 19 membros de <code>cad_fi_hist.zip</code> — o <strong>log de alterações</strong> de cada atributo mutável do cadastro
+CAD/FI legado (situação, denominação, taxas, gestor, …), um reader por membro. Página completa:
+<a href="../../ingestion/cad_fi_hist/">CAD/FI histórico</a>.</p>
+<p>Todos têm a mesma assinatura, sem <code>date_ref</code> (retrato do estado atual), e baixam o <strong>mesmo</strong> ZIP:</p>
+<h5 id="cadastrofihistsitreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-os-outros-18"><code>CadastroFiHistSitReader(path_raw=None, retry_policy=None, cls_logger=None)</code> (idem para os outros 18)<a class="headerlink" href="#cadastrofihistsitreaderpath_rawnone-retry_policynone-cls_loggernone-idem-para-os-outros-18" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path_raw</code></td>
+<td><code>pathlib.Path \| None</code></td>
+<td>Diretório onde <strong>persistir</strong> o ZIP e os 19 CSVs. Cada <code>read()</code> baixa o ZIP de novo e sobrescreve o salvo por outro reader no mesmo <code>path_raw</code>.</td>
+</tr>
+<tr>
+<td><code>retry_policy</code></td>
+<td><code>RetryPolicy \| None</code></td>
+<td>Agenda de retry/backoff do download. Se <code>None</code>, usa o <code>_RETRY_POLICY</code> do próprio reader (padrão paciente: 5 tentativas). <strong>Ajustável por reader.</strong></td>
+</tr>
+<tr>
+<td><code>cls_logger</code></td>
+<td><code>LogEmitter \| None</code></td>
+<td>Emissor de log injetável.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="readint_timeout_s60-pddataframe_5"><code>read(int_timeout_s=60) -&gt; pd.DataFrame</code><a class="headerlink" href="#readint_timeout_s60-pddataframe_5" title="Permanent link">&para;</a></h5>
+<p>Devolve o log daquele atributo — muitas linhas por fundo (uma por período de vigência), <strong>sem grão
+único</strong>. As colunas <code>DT_*</code> viram <code>datetime.date</code>; as demais são texto exato. Levanta <code>OSError</code>,
+<code>ContractError</code> ou <code>ValueError</code> (membro ausente).</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">opendata_cvm.ingestion.fi</span><span class="w"> </span><span class="kn">import</span> <span class="n">CadastroFiHistSitReader</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">sit</span> <span class="o">=</span> <span class="n">CadastroFiHistSitReader</span><span class="p">()</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">janelas</span> <span class="o">=</span> <span class="n">sit</span><span class="p">[</span><span class="n">sit</span><span class="p">[</span><span class="s2">&quot;SIT&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;EM FUNCIONAMENTO NORMAL&quot;</span><span class="p">]</span>   <span class="c1"># DT_INI_SIT / DT_FIM_SIT</span>
+</span></code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

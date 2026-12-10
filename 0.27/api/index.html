@@ -16,7 +16,7 @@
         <link rel="prev" href="../ingestion/portal_completeness/">
       
       
-        <link rel="next" href="reference/">
+        <link rel="next" href="fi/">
       
       
         
@@ -2213,6 +2213,230 @@
   
   
     <li class="md-nav__item">
+      <a href="fi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundos de Investimento (fi)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="fundos_estruturados/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundos estruturados
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="securitizacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Securitização e CEPAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="prestadores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prestadores de serviço
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ofertas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ofertas e crowdfunding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cadastros_e_atos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cadastros avulsos e atos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cia_aberta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companhias abertas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="meta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    META
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="reference/" class="md-nav__link">
         
   
@@ -2220,7 +2444,7 @@
   <span class="md-ellipsis">
     
   
-    Referência
+    Importação e extensão
   
 
     
@@ -2384,6 +2608,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Segurança das dependências
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../template-updates/" class="md-nav__link">
         
   
@@ -2509,54 +2761,81 @@
 
 
 <h1 id="referencia-da-api"><strong>Referência da API</strong><a class="headerlink" href="#referencia-da-api" title="Permanent link">&para;</a></h1>
-<script>
-  // Links profundos antigos (`/<versão>/api/#PerfilMensal`) apontavam para a página única `api.md`;
-  // os símbolos agora vivem em `reference/`, com as mesmas âncoras. As âncoras desta própria
-  // página (`#paginas`) ficam aqui.
-  document.addEventListener("DOMContentLoaded", () => {
-    if (location.hash && !document.getElementById(location.hash.slice(1))) {
-      location.replace("reference/" + location.hash);
-    }
-  });
-</script>
-
 <p>A interface pública, agrupada pela divisão de topo do próprio código: <code>opendata_cvm.ingestion</code>
-(leitura ← CVM). O envio vive no pacote separado <code>layouts-cvm</code>.</p>
+(leitura ← CVM), com <strong>uma página por portal root</strong> — ou por grupo de roots pequenos, quando uma
+página por root seria quase vazia. O envio vive no pacote separado <code>layouts-cvm</code>.</p>
 <blockquote>
-<p><strong>Veja também:</strong> <a href="../usage/">Uso</a> · <a href="../examples/">Exemplos</a></p>
+<p><strong>Veja também:</strong> <a href="../usage/">Uso</a> · <a href="../examples/">Exemplos</a> ·
+<a href="reference/">Importação e extensão</a></p>
 </blockquote>
 <h2 id="paginas">Páginas<a class="headerlink" href="#paginas" title="Permanent link">&para;</a></h2>
+<p>Cada linha é um portal root (agrupados por tema); o root é o que se
+importa (<code>from opendata_cvm.ingestion.&lt;root&gt; import …</code>).</p>
 <table>
 <thead>
 <tr>
-<th>Grupo</th>
-<th>Conteúdo</th>
+<th>Root</th>
+<th>Página</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><a href="reference/">Referência</a></td>
-<td>Cada símbolo público: leitores (<code>ingestion</code>, por raiz do portal)</td>
+<td><code>fi</code></td>
+<td><a href="fi/">Fundos de Investimento</a></td>
+</tr>
+<tr>
+<td><code>fidc</code> · <code>fii</code> · <code>fip</code> · <code>fiagro</code> · <code>fie</code></td>
+<td><a href="fundos_estruturados/">Fundos estruturados</a></td>
+</tr>
+<tr>
+<td><code>securit</code> · <code>emissor_cepac</code></td>
+<td><a href="securitizacao/">Securitização e CEPAC</a></td>
+</tr>
+<tr>
+<td><code>auditor</code> · <code>agente_fiduc</code> · <code>agente_auton</code> · <code>invnr</code> · <code>intermed</code> · <code>adm_cart</code> · <code>consultor_vlmob</code> · <code>adm_fii</code></td>
+<td><a href="prestadores/">Prestadores de serviço</a></td>
+</tr>
+<tr>
+<td><code>oferta</code> · <code>coord_oferta</code> · <code>crowdfunding</code></td>
+<td><a href="ofertas/">Ofertas e crowdfunding</a></td>
+</tr>
+<tr>
+<td><code>ato_declr</code> · <code>cia_estrang</code> · <code>cia_incent</code> · <code>processo</code></td>
+<td><a href="cadastros_e_atos/">Cadastros avulsos e atos</a></td>
+</tr>
+<tr>
+<td><code>cia_aberta</code></td>
+<td><a href="cia_aberta/">Companhias abertas</a></td>
+</tr>
+<tr>
+<td>todos (<code>Meta*Reader</code>)</td>
+<td><a href="meta/">META</a></td>
 </tr>
 </tbody>
 </table>
+<p>Os 24 roots acima cobrem todo o <code>ingestion/</code>. A <a href="reference/">importação, a mudança de namespace da 0.26.0 e
+como estender</a> ficam em uma página à parte.</p>
 <h2 id="crescendo-esta-secao">Crescendo esta seção<a class="headerlink" href="#crescendo-esta-secao" title="Permanent link">&para;</a></h2>
-<p>Esta seção é um <strong>diretório, e não uma página única</strong>, de propósito. A referência da API cresce a
-cada unidade publicada; uma <code>api.md</code> única vira a maior página do repositório, e dividi-la depois
-<strong>apodrece todo link profundo já publicado</strong> — para sempre, quando a documentação versionada
-(<code>mike</code>) está no ar, pois <code>/&lt;versão&gt;/api/#âncora</code> existe eternamente.</p>
+<p>Esta seção é um <strong>diretório, e não uma página única</strong>, de propósito: uma <code>api.md</code> única vira a
+maior página do repositório, e dividi-la depois <strong>apodrece todo link profundo já publicado</strong> —
+para sempre, quando a documentação versionada (<code>mike</code>) está no ar, pois <code>/&lt;versão&gt;/api/#âncora</code>
+existe eternamente. As âncoras de símbolo de antes da divisão (<code>/api/#&lt;Símbolo&gt;</code>, que o script
+desta página redirecionava, e <code>/api/reference/#&lt;Símbolo&gt;</code>) não têm redirecionamento: a divisão por
+root é a segunda mudança de URL e a última, e um plugin de redirecionamento não valeria a
+dependência.</p>
 <p>Ao adicionar páginas:</p>
 <ul>
 <li><strong>Agrupe pela divisão de topo do próprio código</strong> — nunca invente uma taxonomia paralela. Quem
-  conhece o pacote adivinha a URL, e a documentação não se afasta da estrutura que espelha.</li>
-<li><strong>A profundidade segue a contagem, não o gosto.</strong> O eixo real escolhe as seções; só o volume
-  decide se uma seção precisa de um segundo nível.</li>
+  conhece o pacote adivinha a URL, e a documentação não se afasta da estrutura que espelha. O eixo
+  é o portal root (<code>src/opendata_cvm/ingestion/&lt;root&gt;/</code>).</li>
+<li><strong>A profundidade segue a contagem, não o gosto.</strong> Um root grande tem página própria
+  (<code>fi</code>, <code>cia_aberta</code>); roots de 1 a 4 readers se agrupam por tema.</li>
 <li>A prosa compartilhada por um grupo vive uma vez, na página do grupo.</li>
-<li><strong>Registre toda página nova no <code>nav:</code> do <code>mkdocs.yml</code> no mesmo commit.</strong> O MkDocs publica a
-  página mesmo sem registro — ela só some da navegação, e é isso que o gate
+<li><strong>Registre toda página nova no <code>nav:</code> do <code>mkdocs.yml</code> e na tabela acima, no mesmo commit.</strong> O
+  MkDocs publica a página mesmo sem registro — ela só some da navegação, e é isso que o gate
   <code>bin/check_docs_sections.py</code> existe para pegar.</li>
-<li>A entrada de cada novo leitor entra em <a href="reference/"><code>reference.md</code></a> (ou em uma
-  página irmã neste diretório) — <strong>nunca</strong> em um <code>docs/api.md</code>, que não existe mais.</li>
+<li>A entrada de cada novo leitor entra na página do grupo do seu root — <strong>nunca</strong> em um
+  <code>docs/api.md</code>, que não existe mais.</li>
 </ul>
 
 
