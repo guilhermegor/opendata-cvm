@@ -66,11 +66,13 @@ import re
 import sys
 
 
-PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PATH_DEFAULT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PATH_ROOT = PATH_DEFAULT_ROOT
 
 TUPLE_SKIP_DIRS = ("__pycache__", ".git", ".mypy_cache", ".pytest_cache", ".ruff_cache")
 
 _RE_FENCE_OPEN = re.compile(r"^(\s*)(`{3,}|~{3,})\s*(?:python|py)(?:\s.*)?$")
+_RE_FENCE_ANY = re.compile(r"^\s*(`{3,}|~{3,})")
 _RE_ESCAPE_HATCH = re.compile(r"^\s*<!--\s*docs-refs-ok:\s*(\S.*?)\s*-->\s*$")
 _RE_ABS_IMPORT = re.compile(r"^from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+(.+)$")
 
@@ -256,7 +258,7 @@ def defined_names(path_module: pathlib.Path) -> set[str] | None:
     """
     try:
         cls_tree = ast.parse(path_module.read_text(encoding="utf-8"), filename=str(path_module))
-    except SyntaxError:
+    except (SyntaxError, UnicodeDecodeError):
         return None
 
     set_names: set[str] = set()
@@ -306,7 +308,7 @@ def parse_names(str_names: str) -> list[str]:
         Imported names with ``as`` aliases, a trailing comma and any inline comment
         stripped; ``*`` dropped.
     """
-    str_clean = strip_inline_comment(str_names).replace("\\", " ").strip()
+    str_clean = strip_inline_comment(str_names).replace("\\", " ").split(";")[0].strip()
     if str_clean.startswith("("):
         str_clean = str_clean[1:]
     if str_clean.endswith(")"):
@@ -373,6 +375,13 @@ def fenced_python_blocks(path_md: pathlib.Path) -> list[tuple[int, list[str], bo
             list_blocks.append((int_i + 2, list_body, bool_exempt_next))
             bool_exempt_next = False
             int_i = int_j
+        elif cls_other := _RE_FENCE_ANY.match(str_line):
+            int_i += 1
+            while int_i < len(list_lines) and not _closes_fence(
+                list_lines[int_i], cls_other.group(1)
+            ):
+                int_i += 1
+            bool_exempt_next = False
         elif str_line.strip():
             bool_exempt_next = False
         int_i += 1
@@ -618,8 +627,7 @@ def main(list_argv: list) -> int:
     if int_rc:
         print(str_message)
         return int_rc
-    if list_argv:
-        PATH_ROOT = pathlib.Path(list_argv[1]).resolve()
+    PATH_ROOT = pathlib.Path(list_argv[1]).resolve() if list_argv else PATH_DEFAULT_ROOT
 
     list_docs = doc_files(PATH_ROOT)
     if not list_docs:

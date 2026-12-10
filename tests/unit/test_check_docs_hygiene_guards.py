@@ -76,6 +76,18 @@ def test_docs_code_refs_rejects_a_root_that_is_not_a_directory(tmp_path: Path) -
 	assert refs.main(["--root", str(tmp_path / "missing")]) == 1
 
 
+def test_docs_code_refs_ignores_a_python_fence_nested_in_another_fence(tmp_path: Path) -> None:
+	"""A ``python`` fence shown inside a markdown example is text, not a code block."""
+	str_doc = "````markdown\n```python\nfrom pkg.gone import x\n```\n````\n"
+	assert refs.main(["--root", str(_project(tmp_path, str_doc))]) == 0
+
+
+def test_docs_code_refs_stops_a_name_list_at_a_semicolon(tmp_path: Path) -> None:
+	"""``from m import a; b = 1`` imports ``a`` only."""
+	str_doc = "```python\nfrom pkg.real import thing; x = 1\n```\n"
+	assert refs.main(["--root", str(_project(tmp_path, str_doc))]) == 0
+
+
 def test_docs_code_refs_scans_a_four_tilde_fence(tmp_path: Path) -> None:
 	"""A fence longer than three markers is still a Python block."""
 	path_root = _project(tmp_path, "~~~~python\nfrom pkg.gone import x\n~~~~\n")
@@ -280,6 +292,7 @@ def _masking_exit(tmp_path: Path, str_source: str, monkeypatch: pytest.MonkeyPat
 		'query = "SELECT 1 WHERE \\"cnpj\\" = \'12.345.678/0001-95\'"\n',
 		"query = ('WHERE cpf = ' '\\'123.456.789-01\\'')\n",
 		"query = ('WHERE cpf = '\n\t'\"123.456.789-01\"')\n",
+		"query = \"SELECT 1 WHERE [cnpj] = '12.345.678/0001-95'\"\n",
 	],
 )
 def test_identifier_masking_rejects_quoted_and_adjacent_literals(

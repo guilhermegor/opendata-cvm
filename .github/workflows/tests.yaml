@@ -334,6 +334,7 @@ jobs:
           bash bin/check_secrets.sh
 
       - name: Check the index is empty
+        if: runner.os == 'Linux'
         run: bash bin/check_clean_index.sh
 
       - name: Run Integration Tests

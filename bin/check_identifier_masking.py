@@ -62,7 +62,7 @@ _RE_MASKED_CNPJ = re.compile(
 )
 
 _RE_TEXT_COMPARE = re.compile(
-    r"\b(\w*(?:cpf|cnpj)\w*)[\"`]?\s*(?:==|!=|<>|=)\s*['\"]([0-9A-Za-z./-]+)['\"]", re.IGNORECASE
+    r"\b(\w*(?:cpf|cnpj)\w*)[\"`\]]?\s*(?:==|!=|<>|=)\s*['\"]([0-9A-Za-z./-]+)['\"]", re.IGNORECASE
 )
 _RE_IDENT_NAME = re.compile(r"cpf|cnpj", re.IGNORECASE)
 
@@ -570,7 +570,10 @@ def _resolve_src(list_argv: list[str]) -> pathlib.Path | None:
         path_root = pathlib.Path(list_argv[1])
     path_src = path_root / _SRC_ROOT
     if not path_src.is_dir():
-        print(f"FAIL: no {path_src}/ directory - the identifier masking check checked NOTHING.")
+        print(
+            f"FAIL: no {path_src}/ directory - the identifier masking check checked NOTHING.",
+            file=sys.stderr,
+        )
         return None
     return path_src
 
@@ -591,7 +594,10 @@ def main(list_argv: list[str] | None = None) -> int:
         ``2`` on an unknown argument.
     """
     if has_unknown_argument(list_argv or []):
-        print(f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted")
+        print(
+            f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted",
+            file=sys.stderr,
+        )
         return 2
     path_src = _resolve_src(list_argv or [])
     if path_src is None:

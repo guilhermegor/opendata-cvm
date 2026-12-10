@@ -34,7 +34,7 @@ parse_args() {
 scan_gitleaks() {
 	if [[ "$BOOL_STAGED" != "1" ]]; then
 		gitleaks git "$STR_ROOT" --no-banner --redact -v
-	elif gitleaks git --help 2>&1 | grep -q -- '--staged'; then
+	elif [[ "$(gitleaks git --help 2>&1 || true)" == *--staged* ]]; then
 		gitleaks git --staged "$STR_ROOT" --no-banner --redact -v
 	else
 		gitleaks protect --staged --source "$STR_ROOT" --no-banner --redact -v
@@ -43,11 +43,17 @@ scan_gitleaks() {
 
 run_gitleaks() {
 	print_status "section" "Secret scan (gitleaks)"
-	if scan_gitleaks; then
+	local int_rc=0
+	scan_gitleaks || int_rc=$?
+	if [[ "$int_rc" -eq 0 ]]; then
 		print_status "success" "gitleaks: no leaks found"
 		return 0
 	fi
-	print_status "error" "gitleaks found a potential secret (see output above). A confirmed false positive gets a narrow, reasoned entry in .gitleaks.toml - never remove [extend] useDefault."
+	if [[ "$int_rc" -eq 1 ]]; then
+		print_status "error" "gitleaks found a potential secret (see output above). A confirmed false positive gets a narrow, reasoned entry in .gitleaks.toml - never remove [extend] useDefault."
+	else
+		print_status "error" "gitleaks failed to scan (exit $int_rc, see output above) - this is a tool or configuration error, not a leak."
+	fi
 	return 1
 }
 

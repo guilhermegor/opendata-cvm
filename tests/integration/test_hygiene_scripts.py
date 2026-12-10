@@ -59,7 +59,19 @@ def test_clean_index_blocks_a_staged_but_uncommitted_file(tmp_path: Path) -> Non
 
 def test_clean_index_is_a_no_op_outside_a_work_tree(tmp_path: Path) -> None:
 	"""Outside a repository there is no index to inspect."""
-	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=_git_env()) == 0
+	dict_env = {**_git_env(), "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=dict_env) == 0
+
+
+def test_clean_index_fails_closed_when_git_itself_errors(tmp_path: Path) -> None:
+	"""A git failure that is not 'not a repository' must block, not read as an empty index."""
+	path_stub = tmp_path / "stub"
+	path_stub.mkdir()
+	path_git = path_stub / "git"
+	path_git.write_text('#!/bin/sh\necho "fatal: detected dubious ownership" >&2\nexit 128\n')
+	path_git.chmod(0o755)
+	dict_env = {**_git_env(), "PATH": f"{path_stub}:{os.environ['PATH']}"}
+	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=dict_env) == 1
 
 
 _GITLEAKS_IN_SYSTEM_DIR = shutil.which("gitleaks", path=_SYSTEM_PATH) is not None

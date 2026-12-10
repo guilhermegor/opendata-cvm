@@ -50,7 +50,8 @@ import pathspec
 import yaml
 
 
-PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PATH_DEFAULT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PATH_ROOT = PATH_DEFAULT_ROOT
 _INDEX_HEADING_RE = re.compile(r"^#+\s*\d*\.?\s*File index", re.IGNORECASE)
 _INDEX_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|")
 INT_NAV_TOP_LEVEL_CEILING = 8
@@ -407,7 +408,7 @@ def argv_problem(list_argv: list) -> tuple[int, str]:
 
 
 def main(list_argv: list) -> int:
-    """Run both layers over the project's docs directory; return 1 on any violation.
+    """Run every layer over the project's docs directory; return 1 on any violation.
 
     Parameters
     ----------
@@ -426,8 +427,7 @@ def main(list_argv: list) -> int:
     if int_rc:
         print(str_message, file=sys.stderr)
         return int_rc
-    if list_argv:
-        PATH_ROOT = pathlib.Path(list_argv[1]).resolve()
+    PATH_ROOT = pathlib.Path(list_argv[1]).resolve() if list_argv else PATH_DEFAULT_ROOT
 
     dict_mkdocs = load_mkdocs(PATH_ROOT / "mkdocs.yml")
     str_docs = str(dict_mkdocs.get("docs_dir") or "docs")

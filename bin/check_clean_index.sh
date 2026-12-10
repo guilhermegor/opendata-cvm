@@ -6,8 +6,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 main() {
-	if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-		return 0
+	local str_probe int_probe=0
+	str_probe="$(git rev-parse --is-inside-work-tree 2>&1)" || int_probe=$?
+	if [[ "$int_probe" -ne 0 ]]; then
+		if [[ "$str_probe" == *"not a git repository"* ]]; then
+			return 0
+		fi
+		print_status "error" "Push blocked: git could not inspect this repository: $str_probe"
+		return 1
 	fi
 
 	local int_rc=0
