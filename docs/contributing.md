@@ -367,6 +367,10 @@ cada ocorrência de um link problemático vira uma linha `status<TAB>arquivo:lin
 sondada uma vez, mas todas as suas posições são listadas) e o script sai com 0; sem ele, sai com 1.
 Um caminho inexistente, ou uma varredura que não encontra nenhum `.py` quando se pede a árvore ou um
 diretório, sai com 2 nos dois modos, para que a CI nunca declare uma varredura vazia como limpa nem feche
-a issue. O mesmo vale para uma falha real do script (por exemplo, relatório não gravável). Sem
-argumentos varre a árvore toda; com argumentos, os `.py` passados e, para cada diretório, todos os `.py`
-dentro dele.
+a issue; outra falha real do script (por exemplo, relatório não gravável) também sai com código
+diferente de zero. Se o job falha antes de reportar, um passo `if: failure()` comenta na issue (ou abre
+uma). Sem argumentos o script varre a árvore toda; com argumentos, os `.py` passados e, para cada
+diretório, todos os `.py` dentro dele. A CI semanal varre só `src`, enquanto o hook manual com
+`--all-files` varre também `tests/` e `bin/`; docstrings com URL fora de `src` só são checadas à mão.
+O limite de 60 minutos do job cobre o pior caso medido (cerca de 110 URLs distintas, no máximo 20 s cada
+com o host sem resposta, ou seja, cerca de 40 minutos).

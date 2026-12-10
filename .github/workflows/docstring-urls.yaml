@@ -36,7 +36,7 @@ jobs:
           TITLE: "Dead URLs in docstrings"
         run: |
           set -euo pipefail
-          number=$(gh issue list --state open --search "\"$TITLE\" in:title" \
+          number=$(gh issue list --state open --limit 200 \
             --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
           if [[ ! -s "$REPORT" ]]; then
             echo "No dead links."
@@ -48,11 +48,14 @@ jobs:
           table() {
             echo "| status | location | URL |"
             echo "|---|---|---|"
-            awk -F'\t' -v want="$1" '
+            awk -F'\t' -v want="$1" -v max=150 '
               ($1 ~ /^[34]/) == (want == "dead") {
-                gsub(/\|/, "\\|", $3)
-                printf "| %s | `%s` | %s |\n", $1, $2, $3
-              }' "$REPORT"
+                if (++n <= max) {
+                  gsub(/\|/, "\\|", $3)
+                  printf "| %s | `%s` | %s |\n", $1, $2, $3
+                }
+              }
+              END { if (n > max) printf "\n... and %d more rows, see the scan log of the run.\n", n - max }' "$REPORT"
           }
           {
             echo "Weekly scan found problems in docstring URLs (run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
@@ -64,9 +67,26 @@ jobs:
             echo "## Unreachable (no response or 5xx, possibly the runner and not the link)"
             echo
             table unreachable
-          } >"$RUNNER_TEMP/body.md"
+          } >"$RUNNER_TEMP/full_body.md"
+          head -c 60000 "$RUNNER_TEMP/full_body.md" >"$RUNNER_TEMP/body.md"
           if [[ -n "$number" ]]; then
             gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
           else
             gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+      - name: Report a failed scan
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Dead URLs in docstrings"
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --limit 200 \
+            --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          msg="The weekly docstring URL job failed before it could report (a crash, a missing path or a timeout, not a dead link): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --body "$msg"
+          else
+            gh issue create --title "$TITLE" --body "$msg"
           fi
