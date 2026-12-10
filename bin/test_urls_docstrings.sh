@@ -266,6 +266,7 @@ process_python_files() {
 
 main() {
 	mkdir -p "$CACHE_DIR"
+	[[ -z "${URL_REPORT_FILE:-}" ]] || : >"$URL_REPORT_FILE"
 	process_python_files "$@"
 	if ((INT_URL_ERRORS)) && [[ -z "${URL_REPORT_FILE:-}" ]]; then
 		exit 1

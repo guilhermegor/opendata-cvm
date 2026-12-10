@@ -11,6 +11,9 @@ Branch: `fix/400-docstring-urls` · Issue: #400 · Started: 2026-11-08
 - [x] Comments removed (budget ratchet) and the explanation moved to `docs/contributing.md`.
 - [x] `tests/unit/test_urls_docstrings_script.py` pins the behaviour offline with a fake curl.
 
+- [x] Review rounds: directory arguments, crash masking in report mode, bash 3.2/BSD portability,
+      no caching of 5xx, report truncation, and tests for each.
+
 ## Open
 
 - [ ] PR review and merge (`Closes #400`); `ci` class, so no release.

@@ -352,7 +352,7 @@ o único caso que ainda precisa de um API token; OIDC só funciona a partir do G
 ## Verificação de URLs em docstrings
 
 O hook `check-urls` roda apenas no estágio `manual` (`pre-commit run check-urls --hide-output
---hook-stage manual`), nunca em commit: ele sonda endpoints reais (cerca de 140 URLs apontam para
+--hook-stage manual --all-files`; sem `--all-files` só os arquivos em stage são verificados), nunca em commit: ele sonda endpoints reais (cerca de 140 URLs apontam para
 `dados.cvm.gov.br`) e uma falha de rede não é um defeito do diff. Na CI, o workflow semanal
 `docstring-urls.yaml` (segundas, não bloqueante, também via `workflow_dispatch`) roda
 `bin/test_urls_docstrings.sh src` com `URL_REPORT_FILE` definido e abre ou atualiza **uma** issue
