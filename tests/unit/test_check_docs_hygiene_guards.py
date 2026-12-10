@@ -121,6 +121,14 @@ def test_docs_gap_rejects_an_orphan_page(tmp_path: Path) -> None:
 	assert gap.main(["--root", str(path_root)]) == 1
 
 
+def test_docs_gap_rejects_a_root_that_is_not_a_directory(
+	tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""A mistyped ``--root`` is named as such, not reported as a broken docs discovery."""
+	int_exit = gap.main(["--root", str(tmp_path / "missing")])
+	assert (int_exit, "is not a directory" in capsys.readouterr().err) == (1, True)
+
+
 def test_docs_gap_rejects_a_nav_over_the_ceiling(tmp_path: Path) -> None:
 	"""More top-level nav entries than the ceiling fails."""
 	list_pages = [f"p{i}.md" for i in range(gap.INT_NAV_TOP_LEVEL_CEILING + 1)]

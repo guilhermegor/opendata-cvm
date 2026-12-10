@@ -404,6 +404,8 @@ def argv_problem(list_argv: list) -> tuple[int, str]:
         return 2, f"FAIL: unknown argument(s) {list_argv!r}; only --root <dir> is accepted"
     if list_argv and len(list_argv) < _INT_FLAG_WITH_VALUE:
         return 1, "no directory given for --root"
+    if list_argv and not pathlib.Path(list_argv[1]).is_dir():
+        return 1, f"FAIL: --root {list_argv[1]} is not a directory"
     return 0, ""
 
 

@@ -7,7 +7,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 main() {
 	local str_probe int_probe=0
-	str_probe="$(git rev-parse --is-inside-work-tree 2>&1)" || int_probe=$?
+	str_probe="$(LC_ALL=C git rev-parse --is-inside-work-tree 2>&1)" || int_probe=$?
 	if [[ "$int_probe" -ne 0 ]]; then
 		if [[ "$str_probe" == *"not a git repository"* ]]; then
 			return 0

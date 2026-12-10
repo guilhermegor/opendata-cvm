@@ -59,7 +59,12 @@ def test_clean_index_blocks_a_staged_but_uncommitted_file(tmp_path: Path) -> Non
 
 def test_clean_index_is_a_no_op_outside_a_work_tree(tmp_path: Path) -> None:
 	"""Outside a repository there is no index to inspect."""
-	dict_env = {**_git_env(), "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+	dict_env = {
+		**_git_env(),
+		"GIT_CEILING_DIRECTORIES": str(tmp_path.parent),
+		"LANG": "pt_BR.UTF-8",
+		"LC_MESSAGES": "pt_BR.UTF-8",
+	}
 	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=dict_env) == 0
 
 
