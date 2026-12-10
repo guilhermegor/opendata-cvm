@@ -450,6 +450,14 @@ def test_report_never_fails(tmp_path: Path) -> None:
 	assert cls_ctp.main(["--report", str(path_file)]) == 0
 
 
+def test_report_counts_the_dirty_file(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+	"""The report totals the unprefixed binding and labels it by scope and source."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	cls_ctp.print_report([path_file], _prefixes(), ())
+	assert "TOTAL 1 across 1 file(s)" in capsys.readouterr().out
+
+
 def _fake_plugin(path_tmp: Path, cls_monkeypatch: pytest.MonkeyPatch) -> None:
 	"""Create ``plug411/`` with ``__init__`` and ``plugin.py`` and put it on ``sys.path``."""
 	path_pkg = path_tmp / "plug411"
@@ -576,9 +584,9 @@ def test_import_in_an_unrelated_function_does_not_resolve_a_base(tmp_path: Path)
 	str_src = (
 		"class Base:\n\tdef default(self, str_value):\n\t\treturn 1\n"
 		"def helper():\n\tfrom json import JSONEncoder as Base\n\treturn Base\n"
-		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+		"class E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
 	)
-	assert _names(tmp_path, str_src) == ["value"]
+	assert _names(tmp_path, str_src) == ["o"]
 
 
 def test_local_class_shadowing_an_import_is_not_third_party(tmp_path: Path) -> None:
@@ -586,9 +594,9 @@ def test_local_class_shadowing_an_import_is_not_third_party(tmp_path: Path) -> N
 	str_src = (
 		"from json import JSONEncoder as Base\n"
 		"class Base:\n\tdef default(self, str_value):\n\t\treturn 1\n"
-		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+		"class E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
 	)
-	assert _names(tmp_path, str_src) == ["value"]
+	assert _names(tmp_path, str_src) == ["o"]
 
 
 def test_import_inside_the_enclosing_function_still_resolves(tmp_path: Path) -> None:
@@ -606,9 +614,9 @@ def test_parameter_shadowing_an_import_is_not_third_party(tmp_path: Path) -> Non
 		"from json import JSONEncoder as cls_base\n"
 		"class Local:\n\tdef default(self, str_value):\n\t\treturn 1\n"
 		"def build(cls_base):\n"
-		"\tclass E(cls_base):\n\t\tdef default(self, value):\n\t\t\treturn 1\n\treturn E\n"
+		"\tclass E(cls_base):\n\t\tdef default(self, o):\n\t\t\treturn 1\n\treturn E\n"
 	)
-	assert _names(tmp_path, str_src) == ["value"]
+	assert _names(tmp_path, str_src) == ["o"]
 
 
 @pytest.mark.parametrize(
@@ -673,9 +681,9 @@ def test_relative_import_shadows_an_earlier_third_party_alias(tmp_path: Path) ->
 	"""``from .local import Base`` rebinds ``Base`` to first-party code, so it is not resolved."""
 	str_src = (
 		"from json import JSONEncoder as Base\nfrom .local import Base\n"
-		"class E(Base):\n\tdef default(self, value):\n\t\treturn 1\n"
+		"class E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
 	)
-	assert _names(tmp_path, str_src) == ["value"]
+	assert _names(tmp_path, str_src) == ["o"]
 
 
 def test_unknown_options_lists_only_undefined_dash_tokens() -> None:
@@ -939,3 +947,110 @@ def test_the_gate_script_passes_its_own_gate() -> None:
 		_PATH_SCRIPT, _prefixes(), cls_ctp.pytest_fixture_registry()
 	)
 	assert list_found == []
+
+
+def test_report_names_the_file_it_could_not_measure(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""A broken file is listed as skipped, so ``TOTAL 0`` is never mistaken for a clean scan."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def (:\n", encoding="utf-8")
+	cls_ctp.print_report([path_file], _prefixes(), ())
+	assert "skipped (cannot read or parse)" in capsys.readouterr().out
+
+
+def test_match_capture_shadows_an_import(tmp_path: Path) -> None:
+	"""``case cls_base:`` rebinds the name, so a later base is local, not ``JSONEncoder``."""
+	str_src = (
+		"from json import JSONEncoder as cls_base\n"
+		"match 1:\n\tcase cls_base:\n\t\tpass\n"
+		"class E(cls_base):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert "o" in _names(tmp_path, str_src)
+
+
+def test_union_flattening_survives_a_very_long_union() -> None:
+	"""An annotation with thousands of ``|`` members is flattened without recursion."""
+	import ast
+
+	cls_union = functools.reduce(
+		lambda cls_left, _: ast.BinOp(cls_left, ast.BitOr(), ast.Name("c")),
+		range(3000),
+		ast.BinOp(ast.Name("a"), ast.BitOr(), ast.Name("b")),
+	)
+	assert len(cls_ctp.union_members(cls_union)) == 3002
+
+
+def test_ordinary_pytest_helper_is_not_a_hook(tmp_path: Path) -> None:
+	"""``pytest_helper`` in a test module is the project's own function."""
+	assert _names(tmp_path, "def pytest_helper(value):\n\tpass\n", (), "tests/t.py") == ["value"]
+
+
+def test_real_hook_in_conftest_is_exempt(tmp_path: Path) -> None:
+	"""Negative control: ``pytest_generate_tests(metafunc)`` in ``conftest.py`` is a hook."""
+	str_src = "def pytest_generate_tests(metafunc):\n\tpass\n"
+	assert _names(tmp_path, str_src, (), "tests/conftest.py") == []
+
+
+def test_local_function_named_like_a_type_factory_is_a_value(tmp_path: Path) -> None:
+	"""``def TypeVar`` is not ``typing.TypeVar``: its result is an ordinary value."""
+	str_src = "def TypeVar(str_name):\n\treturn str_name\nvalue = TypeVar('a')\n"
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_aliased_typing_factory_is_a_type_declaration(tmp_path: Path) -> None:
+	"""``from typing import TypeVar as TV`` still names a type."""
+	assert _names(tmp_path, "from typing import TypeVar as TV\nT = TV('T')\n") == []
+
+
+def test_staticmethod_first_parameter_is_not_a_receiver(tmp_path: Path) -> None:
+	"""Python supplies no ``self`` to a static method, so the name is the code's own."""
+	str_src = "class A:\n\t@staticmethod\n\tdef f(self):\n\t\tpass\n"
+	assert _names(tmp_path, str_src) == ["self"]
+
+
+def test_fixture_parameter_with_a_default_is_not_injected(tmp_path: Path) -> None:
+	"""Pytest injects no fixture for ``tmp_path=None``, so the project chose that name."""
+	str_src = "def test_a(tmp_path=None):\n\tpass\n"
+	assert _names(tmp_path, str_src, ("tmp_path",), "tests/t.py") == ["tmp_path"]
+
+
+def test_required_fixture_parameter_is_still_exempt(tmp_path: Path) -> None:
+	"""Negative control: the same name without a default is injected."""
+	assert _names(tmp_path, "def test_a(tmp_path):\n\tpass\n", ("tmp_path",), "tests/t.py") == []
+
+
+def test_unreadable_directory_fails_the_full_scan(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A directory the walk cannot read is reported, and the gate exits 4 instead of 0."""
+	path_bin = tmp_path / "bin"
+	path_bin.mkdir()
+	path_locked = path_bin / "locked"
+	path_locked.mkdir()
+	(path_locked / "m.py").write_text("x = 1\n", encoding="utf-8")
+	path_locked.chmod(0)
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path)
+	list_errors = []
+	try:
+		cls_ctp.python_files([], list_errors)
+	finally:
+		path_locked.chmod(0o700)
+	assert [cls_error.filename for cls_error in list_errors] == [str(path_locked)]
+
+
+def test_gate_exits_4_when_the_scan_hit_an_unreadable_directory(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""``run_gate`` counts a scan error as broken input even with no file to parse."""
+	list_errors = [PermissionError(13, "Permission denied", "bin/locked")]
+	assert cls_ctp.run_gate([], _prefixes(), (), list_errors) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_broken_input_wins_over_naming_findings(tmp_path: Path) -> None:
+	"""A finding plus an unreadable file still exits 4, as the docs promise."""
+	path_dirty = tmp_path / "a.py"
+	path_dirty.write_text("x = 1\n", encoding="utf-8")
+	path_broken = tmp_path / "b.py"
+	path_broken.write_text("def (:\n", encoding="utf-8")
+	assert cls_ctp.main([str(path_dirty), str(path_broken)]) == cls_ctp.INT_INPUT_UNREADABLE

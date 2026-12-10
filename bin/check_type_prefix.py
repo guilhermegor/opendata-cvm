@@ -42,9 +42,14 @@ library types in ``DICT_ANNOTATION_PREFIX``.
 
 Usage::
 
-    python bin/check_type_prefix.py [FILE ...]   # exit 1 on any finding
+    python bin/check_type_prefix.py [FILE ...]   # exit 1 on a naming finding
     python bin/check_type_prefix.py --report     # per-area counts, never fails
     python bin/check_type_prefix.py --mismatches # prefix-vs-annotation disagreements
+
+Exit codes: 0 clean, 1 naming findings in a readable scan, 2 unknown option, 3 prefix table
+unreadable, 4 a file or directory could not be read or parsed. Broken input wins over naming
+findings: when both occur the findings are printed and the exit code is still 4, so a scan that
+could not look at everything never reads as a plain finding.
 """
 
 import ast
@@ -56,6 +61,7 @@ import importlib.metadata
 import importlib.util
 import inspect
 import io
+import os
 import pathlib
 import re
 import sys
@@ -85,6 +91,8 @@ TUPLE_FRAMEWORK_NAMES = (
 	"collect_ignore_glob",
 )
 TUPLE_TYPE_FACTORIES = ("TypeVar", "ParamSpec", "TypeVarTuple", "NewType")
+TUPLE_TYPING_MODULES = ("typing", "typing_extensions")
+DICT_SCOPE_CACHE = {}
 DICT_OVERRIDE_CACHE = {}
 DICT_ANNOTATION_PREFIX = {
 	"str": ("str", "json"),
@@ -378,6 +386,26 @@ def import_bindings(cls_node: ast.AST) -> list:
 	]
 
 
+def match_bindings(cls_node: ast.AST) -> list:
+	"""List the name a ``match`` pattern captures, which rebinds it like an assignment.
+
+	Parameters
+	----------
+	cls_node : ast.AST
+		Any node.
+
+	Returns
+	-------
+	list of tuple
+		``(lineno, name, None)`` for a capture (``case x``, ``*x``, ``**x``), else empty.
+	"""
+	if isinstance(cls_node, ast.MatchAs | ast.MatchStar) and cls_node.name:
+		return [(cls_node.lineno, cls_node.name, None)]
+	if isinstance(cls_node, ast.MatchMapping) and cls_node.rest:
+		return [(cls_node.lineno, cls_node.rest, None)]
+	return []
+
+
 def scope_bindings(cls_scope: ast.AST) -> list:
 	"""List the names one scope binds by import or definition, without entering nested scopes.
 
@@ -413,6 +441,7 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 		list_bindings.extend(import_bindings(cls_node))
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
 			list_bindings.append((cls_node.lineno, cls_node.id, None))
+		list_bindings.extend(match_bindings(cls_node))
 		if isinstance(cls_node, TUPLE_COMPREHENSIONS):
 			list_bindings.extend(
 				(cls_walrus.lineno, cls_walrus.target.id, None)
@@ -426,6 +455,26 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 			continue
 		list_stack.extend(ast.iter_child_nodes(cls_node))
 	return list_bindings
+
+
+def ordered_bindings(cls_scope: ast.AST) -> list:
+	"""Return one scope's bindings in source order, computed once per file.
+
+	Parameters
+	----------
+	cls_scope : ast.AST
+		A module, function or class node.
+
+	Returns
+	-------
+	list of tuple
+		``scope_bindings`` sorted by line; cached until the next ``file_findings`` call.
+	"""
+	if id(cls_scope) not in DICT_SCOPE_CACHE:
+		DICT_SCOPE_CACHE[id(cls_scope)] = sorted(
+			scope_bindings(cls_scope), key=lambda tuple_item: tuple_item[0]
+		)
+	return DICT_SCOPE_CACHE[id(cls_scope)]
 
 
 def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
@@ -459,9 +508,7 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 		cls_node = dict_parents.get(cls_node)
 	dict_map = {}
 	for cls_scope in reversed(list_scopes):
-		for int_line, str_name, tuple_origin in sorted(
-			scope_bindings(cls_scope), key=lambda tuple_item: tuple_item[0]
-		):
+		for int_line, str_name, tuple_origin in ordered_bindings(cls_scope):
 			if int_line >= cls_class.lineno:
 				break
 			if tuple_origin is None:
@@ -705,9 +752,15 @@ def union_members(cls_annotation: ast.expr) -> list:
 	list of ast.expr
 		Every non-union member, so ``a | b | c`` yields three members in any grouping.
 	"""
-	if isinstance(cls_annotation, ast.BinOp) and isinstance(cls_annotation.op, ast.BitOr):
-		return [*union_members(cls_annotation.left), *union_members(cls_annotation.right)]
-	return [cls_annotation]
+	list_members = []
+	list_stack = [cls_annotation]
+	while list_stack:
+		cls_cur = list_stack.pop()
+		if isinstance(cls_cur, ast.BinOp) and isinstance(cls_cur.op, ast.BitOr):
+			list_stack.extend((cls_cur.right, cls_cur.left))
+		else:
+			list_members.append(cls_cur)
+	return list_members
 
 
 def annotation_key(cls_annotation: ast.expr | None) -> str:
@@ -824,10 +877,15 @@ def is_pytest_hook(
 	Returns
 	-------
 	bool
-		True for a ``pytest_*`` function under ``tests/``: its argument names are the hook
-		specification's, and renaming one raises ``PluginValidationError``.
+		True for a ``pytest_*`` function in a ``conftest.py`` under ``tests/``: its argument
+		names are the hook specification's, and renaming one raises ``PluginValidationError``.
+		An ordinary ``pytest_helper`` elsewhere is not a hook, so it keeps the rule.
 	"""
-	return cls_func.name.startswith("pytest_") and under_tests(path_file)
+	return (
+		cls_func.name.startswith("pytest_")
+		and path_file.name == "conftest.py"
+		and under_tests(path_file)
+	)
 
 
 def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
@@ -857,7 +915,43 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 	return dict_source.get(type(cls_parent), "assign")
 
 
-def is_type_declaration(cls_name: ast.Name, dict_parents: dict) -> bool:
+def typing_factories(cls_tree: ast.Module) -> tuple:
+	"""Find the local names that the file's imports bind to the typing type factories.
+
+	Parameters
+	----------
+	cls_tree : ast.Module
+		A parsed source file.
+
+	Returns
+	-------
+	tuple
+		``(factory aliases, typing module aliases)``: ``from typing import TypeVar as TV`` gives
+		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. A local ``def TypeVar`` is in neither.
+	"""
+	list_aliases = []
+	list_typing_modules = []
+	for cls_node in ast.walk(cls_tree):
+		if (
+			isinstance(cls_node, ast.ImportFrom)
+			and cls_node.level == 0
+			and cls_node.module in TUPLE_TYPING_MODULES
+		):
+			list_aliases.extend(
+				cls_alias.asname or cls_alias.name
+				for cls_alias in cls_node.names
+				if cls_alias.name in TUPLE_TYPE_FACTORIES
+			)
+		elif isinstance(cls_node, ast.Import):
+			list_typing_modules.extend(
+				cls_alias.asname or cls_alias.name
+				for cls_alias in cls_node.names
+				if cls_alias.name in TUPLE_TYPING_MODULES
+			)
+	return list_aliases, list_typing_modules
+
+
+def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:
 	"""Return whether a stored name declares a type, not a value.
 
 	Parameters
@@ -866,6 +960,9 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict) -> bool:
 		A ``Store`` name.
 	dict_parents : dict
 		Child-to-parent mapping for the tree.
+	tuple_factories : tuple
+		``typing_factories`` of the file, so only a call that really resolves to the typing
+		factory counts, never a local function that happens to share its name.
 
 	Returns
 	-------
@@ -880,9 +977,15 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict) -> bool:
 	if not (isinstance(cls_parent, ast.Assign) and isinstance(cls_parent.value, ast.Call)):
 		return False
 	cls_func = cls_parent.value.func
+	list_aliases, list_typing_modules = tuple_factories
+	if isinstance(cls_func, ast.Name):
+		return cls_func.id in list_aliases
 	return (
-		cls_func.attr if isinstance(cls_func, ast.Attribute) else getattr(cls_func, "id", "")
-	) in (TUPLE_TYPE_FACTORIES)
+		isinstance(cls_func, ast.Attribute)
+		and cls_func.attr in TUPLE_TYPE_FACTORIES
+		and isinstance(cls_func.value, ast.Name)
+		and cls_func.value.id in list_typing_modules
+	)
 
 
 def binding_sites(cls_tree: ast.Module) -> list:
@@ -905,10 +1008,11 @@ def binding_sites(cls_tree: ast.Module) -> list:
 		for cls_child in ast.iter_child_nodes(cls_parent)
 	}
 	list_sites = []
+	tuple_factories = typing_factories(cls_tree)
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
 			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS) or is_type_declaration(
-				cls_node, dict_parents
+				cls_node, dict_parents, tuple_factories
 			):
 				continue
 			str_source = binding_kind(cls_node, dict_parents)
@@ -990,8 +1094,39 @@ def is_receiver(str_name: str, str_source: str, cls_node: ast.AST, dict_parents:
 		return False
 	if enclosing_class(cls_owner, dict_parents) is None:
 		return False
+	if any(
+		isinstance(cls_dec, ast.Name) and cls_dec.id == "staticmethod"
+		for cls_dec in cls_owner.decorator_list
+	):
+		return False
 	list_params = [*cls_owner.args.posonlyargs, *cls_owner.args.args]
 	return bool(list_params) and list_params[0] is cls_node
+
+
+def has_default(cls_func: ast.FunctionDef | ast.AsyncFunctionDef, cls_arg: ast.arg) -> bool:
+	"""Return whether a parameter has a default value, which pytest never injects a fixture for.
+
+	Parameters
+	----------
+	cls_func : ast.FunctionDef or ast.AsyncFunctionDef
+		The function owning the parameter.
+	cls_arg : ast.arg
+		The parameter.
+
+	Returns
+	-------
+	bool
+		True when the parameter is positional with a default or keyword-only with a default.
+	"""
+	cls_args = cls_func.args
+	list_positional = [*cls_args.posonlyargs, *cls_args.args]
+	int_defaults = len(cls_args.defaults)
+	if int_defaults and cls_arg in list_positional[len(list_positional) - int_defaults :]:
+		return True
+	return any(
+		cls_kwonly is cls_arg and cls_default is not None
+		for cls_kwonly, cls_default in zip(cls_args.kwonlyargs, cls_args.kw_defaults, strict=True)
+	)
 
 
 def is_exempt(
@@ -1039,7 +1174,11 @@ def is_exempt(
 		return False
 	if is_pytest_hook(cls_owner, path_file):
 		return True
-	if str_name in tuple_fixtures and is_fixture_consumer(cls_owner, path_file):
+	if (
+		str_name in tuple_fixtures
+		and is_fixture_consumer(cls_owner, path_file)
+		and not has_default(cls_owner, cls_node)
+	):
 		return True
 	cls_class = enclosing_class(cls_owner, dict_parents)
 	return cls_class is not None and str_name in overridden_params(
@@ -1087,6 +1226,7 @@ def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 		``(lineno, name, scope_kind, source)`` per finding.
 	"""
 	DICT_OVERRIDE_CACHE.clear()
+	DICT_SCOPE_CACHE.clear()
 	try:
 		str_src = path_file.read_text(encoding="utf-8")
 		cls_tree = ast.parse(str_src, filename=str(path_file))
@@ -1155,7 +1295,7 @@ def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
 	return list_found
 
 
-def python_files(list_argv: list) -> list:
+def python_files(list_argv: list, list_errors: list | None = None) -> list:
 	"""Resolve the files to check.
 
 	Parameters
@@ -1163,6 +1303,9 @@ def python_files(list_argv: list) -> list:
 	list_argv : list of str
 		Explicit filenames (as pre-commit passes them); empty means every ``.py`` under
 		``src/``, ``tests/`` and ``bin/``.
+	list_errors : list or None
+		Receives the ``OSError`` of every directory the full scan could not read, so the gate
+		can fail instead of silently passing over files it never saw.
 
 	Returns
 	-------
@@ -1176,7 +1319,16 @@ def python_files(list_argv: list) -> list:
 		return sorted(path_file for path_file in list_given if in_scan_dirs(path_file))
 	list_paths = []
 	for str_dir in TUPLE_SCAN_DIRS:
-		list_paths.extend((PATH_ROOT / str_dir).rglob("*.py"))
+		if not (PATH_ROOT / str_dir).is_dir():
+			continue
+		for str_root, _, list_names in os.walk(
+			PATH_ROOT / str_dir, onerror=list_errors.append if list_errors is not None else None
+		):
+			list_paths.extend(
+				pathlib.Path(str_root, str_name)
+				for str_name in list_names
+				if str_name.endswith(".py")
+			)
 	return sorted(path_file for path_file in list_paths if "__pycache__" not in path_file.parts)
 
 
@@ -1257,9 +1409,11 @@ def print_report(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple)
 	"""
 	dict_area = collections.Counter()
 	dict_kind = collections.Counter()
+	list_skipped = []
 	for path_file in list_paths:
 		for _, _, str_kind, str_source in file_findings(path_file, tuple_prefixes, tuple_fixtures):
 			if str_source in TUPLE_UNREADABLE_SOURCES:
+				list_skipped.append(path_file)
 				continue
 			dict_area[area_of(path_file)] += 1
 			dict_kind[f"{str_kind}/{str_source}"] += 1
@@ -1269,7 +1423,11 @@ def print_report(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple)
 	print("\nunprefixed bindings per kind")
 	for str_kind, int_count in sorted(dict_kind.items()):
 		print(f"{int_count:7}  {str_kind}")
-	print(f"\nTOTAL {sum(dict_area.values())} across {len(list_paths)} file(s)")
+	print(
+		f"\nTOTAL {sum(dict_area.values())} across {len(list_paths) - len(list_skipped)} file(s)"
+	)
+	for path_file in list_skipped:
+		print(f"skipped (cannot read or parse): {show(path_file)}")
 
 
 def print_mismatches(list_paths: list, tuple_prefixes: tuple) -> None:
@@ -1308,7 +1466,27 @@ def unknown_options(list_argv: list) -> list:
 	]
 
 
-def run_gate(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple) -> int:
+def report_scan_errors(list_errors: list) -> int:
+	"""Print each directory the full scan could not read and count them.
+
+	Parameters
+	----------
+	list_errors : list of OSError
+		Errors collected by ``python_files``.
+
+	Returns
+	-------
+	int
+		How many directories were unreadable.
+	"""
+	for cls_error in list_errors:
+		print(f"{cls_error.filename}: cannot read the directory ({cls_error.strerror})")
+	return len(list_errors)
+
+
+def run_gate(
+	list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple, list_errors: list
+) -> int:
 	"""Print every finding and return the gate's exit code.
 
 	Parameters
@@ -1319,15 +1497,17 @@ def run_gate(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple) -> 
 		The table vocabulary.
 	tuple_fixtures : tuple of str
 		The pytest-injected fixture names.
+	list_errors : list
+		The directories the full scan could not read.
 
 	Returns
 	-------
 	int
-		4 when a file cannot be read or parsed (broken input is never a naming finding), 1 when
-		a name lacks its prefix, otherwise 0.
+		4 when a file or directory cannot be read or parsed (broken input is never a naming
+		finding), 1 when a name lacks its prefix, otherwise 0.
 	"""
 	int_total = 0
-	int_broken = 0
+	int_broken = report_scan_errors(list_errors)
 	for path_file in list_paths:
 		for int_line, str_name, str_kind, str_source in file_findings(
 			path_file, tuple_prefixes, tuple_fixtures
@@ -1377,14 +1557,15 @@ def main(list_argv: list) -> int:
 		print(f"cannot read the prefix table: {cls_exc}", file=sys.stderr)
 		return INT_TABLE_UNREADABLE
 	tuple_fixtures = () if bool_mismatches and not bool_report else pytest_fixture_registry()
-	list_paths = python_files(list_files)
+	list_errors = []
+	list_paths = python_files(list_files, list_errors)
 	if bool_report:
 		print_report(list_paths, tuple_prefixes, tuple_fixtures)
 	if bool_mismatches:
 		print_mismatches(list_paths, tuple_prefixes)
 	if bool_report or bool_mismatches:
 		return 0
-	return run_gate(list_paths, tuple_prefixes, tuple_fixtures)
+	return run_gate(list_paths, tuple_prefixes, tuple_fixtures, list_errors)
 
 
 if __name__ == "__main__":
