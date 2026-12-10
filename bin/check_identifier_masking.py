@@ -284,6 +284,60 @@ def _docstring_nodes(cls_tree: ast.Module) -> set[int]:
     return set_ids
 
 
+def _fstring_parts(cls_tree: ast.Module) -> set[int]:
+    """Return the ``id`` of every node nested inside an f-string.
+
+    Before Python 3.12 a literal part of an f-string carries the position of the WHOLE
+    f-string, so scanning each part would re-report the same literal once per part. The
+    f-string is scanned as one unit instead, on every version.
+
+    Parameters
+    ----------
+    cls_tree : ast.Module
+        The parsed module.
+
+    Returns
+    -------
+    set of int
+        ``id()`` of every descendant of an outermost ``JoinedStr`` (the f-string itself is
+        not included).
+    """
+    set_ids: set[int] = set()
+    for cls_node in ast.walk(cls_tree):
+        if isinstance(cls_node, ast.JoinedStr) and id(cls_node) not in set_ids:
+            set_ids.update(
+                id(cls_child) for cls_child in ast.walk(cls_node) if cls_child is not cls_node
+            )
+    return set_ids
+
+
+def _parsed_text(cls_node: ast.AST) -> str | None:
+    """Return the text a string node holds, or ``None`` for any other node.
+
+    An f-string yields its literal parts joined by NUL, which no regex whitespace matches, so
+    a comparison cannot be stitched together across an interpolation.
+
+    Parameters
+    ----------
+    cls_node : ast.AST
+        Any node.
+
+    Returns
+    -------
+    str or None
+        The parsed text of a ``str`` constant or an f-string; ``None`` otherwise.
+    """
+    if isinstance(cls_node, ast.JoinedStr):
+        return "\x00".join(
+            cls_part.value
+            for cls_part in cls_node.values
+            if isinstance(cls_part, ast.Constant) and isinstance(cls_part.value, str)
+        )
+    if isinstance(cls_node, ast.Constant) and isinstance(cls_node.value, str):
+        return cls_node.value
+    return None
+
+
 def _string_literal_problems(
     cls_tree: ast.Module, path_file: pathlib.Path, list_lines: list[str]
 ) -> list[str]:
@@ -312,16 +366,17 @@ def _string_literal_problems(
         Human-readable findings; empty when the file complies.
     """
     list_problems: list[str] = []
-    set_docstrings = _docstring_nodes(cls_tree)
+    set_skipped = _docstring_nodes(cls_tree) | _fstring_parts(cls_tree)
     for cls_node in ast.walk(cls_tree):
-        if not (isinstance(cls_node, ast.Constant) and isinstance(cls_node.value, str)):
+        if id(cls_node) in set_skipped:
             continue
-        if id(cls_node) in set_docstrings:
+        str_parsed = _parsed_text(cls_node)
+        if str_parsed is None:
             continue
         str_segment = _source_segment(list_lines, cls_node)
         list_found = _text_problems(str_segment, path_file, cls_node.lineno)
         counter_seen = collections.Counter(str_value for _, str_value in list_found)
-        for _, str_value in _text_problems(cls_node.value, path_file, cls_node.lineno):
+        for _, str_value in _text_problems(str_parsed, path_file, cls_node.lineno):
             if counter_seen[str_value] > 0:
                 counter_seen[str_value] -= 1
                 continue

@@ -39,10 +39,10 @@ def _run_in(path_cwd: Path, str_script: str, *list_args: str, dict_env: dict[str
 
 
 def _output_in(path_cwd: Path, str_script: str, *list_args: str) -> tuple[int, str]:
-	"""Run a ``bin/`` script with the real environment; return its exit code and its output."""
+	"""Run a ``bin/`` script with no inherited ``GIT_*``; return its exit code and its output."""
 	list_cmd = [_BASH, str(_BIN / str_script), *list_args]
 	cls_done = subprocess.run(  # noqa: S603 - constant, trusted argv
-		list_cmd, cwd=path_cwd, capture_output=True, text=True, check=False
+		list_cmd, cwd=path_cwd, env=_git_env(), capture_output=True, text=True, check=False
 	)
 	return cls_done.returncode, cls_done.stdout + cls_done.stderr
 

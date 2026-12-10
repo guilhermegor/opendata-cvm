@@ -4,6 +4,7 @@ Each guard passes on the real tree, so only a deliberately broken tree proves it
 placebo. ``bin/`` is not a package, so the scripts are loaded by path.
 """
 
+import ast
 import contextlib
 import importlib.util
 import os
@@ -18,11 +19,11 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 def _load(str_name: str):  # noqa: ANN202 - a dynamically loaded module has no static type
 	"""Load ``bin/<str_name>.py`` as a module."""
-	spec = importlib.util.spec_from_file_location(str_name, _ROOT / "bin" / f"{str_name}.py")
-	assert spec is not None and spec.loader is not None
-	mod = importlib.util.module_from_spec(spec)
-	spec.loader.exec_module(mod)
-	return mod
+	cls_spec = importlib.util.spec_from_file_location(str_name, _ROOT / "bin" / f"{str_name}.py")
+	assert cls_spec is not None and cls_spec.loader is not None
+	obj_module = importlib.util.module_from_spec(cls_spec)
+	cls_spec.loader.exec_module(obj_module)
+	return obj_module
 
 
 refs = _load("check_docs_code_refs")
@@ -104,7 +105,7 @@ def _docs_tree(tmp_path: Path, list_nav: list[str], list_pages: list[str]) -> Pa
 	"""Build a docs tree whose nav lists ``list_nav`` and whose disk holds ``list_pages``."""
 	(tmp_path / "docs").mkdir()
 	[(tmp_path / "docs" / str_page).write_text("# x\n", "utf-8") for str_page in list_pages]
-	str_nav = "".join(f"  - P{i}: {p}\n" for i, p in enumerate(list_nav))
+	str_nav = "".join(f"  - P{int_i}: {str_p}\n" for int_i, str_p in enumerate(list_nav))
 	(tmp_path / "mkdocs.yml").write_text(f"docs_dir: docs\nnav:\n{str_nav}", encoding="utf-8")
 	return tmp_path
 
@@ -334,6 +335,20 @@ def test_identifier_masking_reports_an_f_string_once(
 	str_source = "x = 1\nquery = f\"WHERE cpf = '123.456.789-01' AND y = {x} AND z = {x}\"\n"
 	int_exit = _masking_exit(tmp_path, str_source, monkeypatch)
 	assert (int_exit, capsys.readouterr().out.count("masked identifier literal")) == (1, 1)
+
+
+def test_identifier_masking_reports_an_f_string_once_with_pre_312_positions() -> None:
+	"""Before 3.12 each f-string part carries the whole f-string's position; still one finding."""
+	str_source = "x = 1\nquery = f\"WHERE cpf = '123.456.789-01' AND y = {x} AND z = {x}\"\n"
+	cls_tree = ast.parse(str_source)
+	list_pinned = [
+		ast.copy_location(cls_part, cls_joined)
+		for cls_joined in ast.walk(cls_tree)
+		if isinstance(cls_joined, ast.JoinedStr)
+		for cls_part in cls_joined.values
+	]
+	list_found = mask._string_literal_problems(cls_tree, Path("m.py"), str_source.splitlines())
+	assert (len(list_pinned) > 0, len(list_found)) == (True, 1)
 
 
 def test_identifier_masking_honours_the_hatch_on_a_parsed_literal(
