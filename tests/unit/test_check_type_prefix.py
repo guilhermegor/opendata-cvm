@@ -202,6 +202,34 @@ def test_new_method_on_third_party_subclass_is_flagged(tmp_path: Path) -> None:
 	assert _names(tmp_path, str_src) == ["o"]
 
 
+def test_parameter_added_to_an_override_is_flagged(tmp_path: Path) -> None:
+	"""Negative control: only the names the base signature declares are the base's choice."""
+	str_src = (
+		"from json import JSONEncoder\n"
+		"class E(JSONEncoder):\n\tdef default(self, o, extra):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == ["extra"]
+
+
+def test_override_on_a_subscripted_base_is_exempt(tmp_path: Path) -> None:
+	"""A subscripted base such as ``Base[T]`` resolves to ``Base`` before the lookup."""
+	str_src = (
+		"from json import JSONEncoder\n"
+		"class E(JSONEncoder[int]):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_override_on_a_dotted_submodule_base_is_exempt(tmp_path: Path) -> None:
+	"""``import a.b`` then ``class X(a.b.C)`` follows the whole chain, importing ``a.b``."""
+	str_src = (
+		"import logging.handlers\n"
+		"class H(logging.handlers.RotatingFileHandler):\n"
+		"\tdef emit(self, record):\n\t\treturn None\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
 def test_local_base_override_is_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	"""Negative control: an override of a first-party class keeps the repository's naming rule.
 
@@ -389,6 +417,16 @@ def test_main_exit_code_on_finding(tmp_path: Path) -> None:
 	path_file = tmp_path / "m.py"
 	path_file.write_text("x = 1\n", encoding="utf-8")
 	assert cls_ctp.main([str(path_file)]) == 1
+
+
+def test_main_exit_code_when_the_table_is_unreadable(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A missing or reworded table exits 3, never the 1 that means unprefixed names."""
+	monkeypatch.setattr(cls_ctp, "table_prefixes", Mock(side_effect=ValueError("no prefix table")))
+	path_file = tmp_path / "m.py"
+	path_file.write_text("int_x = 1\n", encoding="utf-8")
+	assert cls_ctp.main([str(path_file)]) == cls_ctp.INT_TABLE_UNREADABLE
 
 
 def test_main_exit_code_when_clean(tmp_path: Path) -> None:

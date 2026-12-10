@@ -3,8 +3,10 @@
 
 Every variable name must start with a type prefix (``str_``, ``int_``, ``df_``, ...), leading
 underscores ignored and case ignored, so ``_PATH_BIN`` passes and ``_BIN`` fails. The prefix
-vocabulary is read from the Markdown table in ``.claude/CLAUDE.md`` at run time; it is never
-duplicated here, so editing the table changes the gate.
+vocabulary is read from the Markdown table in ``.claude/CLAUDE.md`` at run time, so editing the
+table changes the gate. The one restated part is ``DICT_ANNOTATION_PREFIX`` (annotation to
+prefix), used only by the non-blocking ``--mismatches`` measurement: the table's Type column is
+prose (``bool`` (or ``is_``/``has_``/``can_``)), not a parseable type name.
 
 Covered binding sites, in ``src/``, ``tests/`` and ``bin/``: assignment targets (module, class
 and function scope, annotated and walrus included), ``for`` / comprehension / ``with`` / ``except``
@@ -24,7 +26,8 @@ Exempt, because the code does not choose the name:
   by name;
 - a parameter of a method that directly overrides a non-dunder method declared (outside
   ``object``) by an imported third-party base class, resolved by importing the base, because
-  the override must keep the parent's keyword names. Dunders such as ``__init__`` are not
+  the override must keep the parent's keyword names. Only names in the base method's own
+  signature are exempt: a parameter the override adds is the repository's choice. Dunders such as ``__init__`` are not
   exempt: their parameters are the subclass's own choice.
 
 A line-scoped opt-out, ``# prefix-ok: <reason>`` (the reason is required, as with
@@ -51,11 +54,13 @@ import importlib
 import importlib.machinery
 import importlib.metadata
 import importlib.util
+import inspect
 import io
 import pathlib
 import re
 import sys
 import tokenize
+import types
 
 
 PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -67,6 +72,7 @@ RE_TABLE_PREFIX = re.compile(r"`([a-z]+)_`")
 TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls")
 TUPLE_FLAGS = ("--report", "--mismatches")
+INT_TABLE_UNREADABLE = 3
 RE_OPT_OUT = re.compile(r"#\s*prefix-ok:\s*\S")
 TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
 DICT_ANNOTATION_PREFIX = {
@@ -463,6 +469,58 @@ def import_origin(str_module: str, str_attr: str) -> object:
 	return importlib.import_module(f"{str_module}.{str_attr}")
 
 
+def base_path(cls_base: ast.expr) -> tuple:
+	"""Return a base expression as its root name followed by its attribute chain.
+
+	A subscript is unwrapped first, so ``Generic[T]`` resolves as ``Generic`` and
+	``logging.handlers.RotatingFileHandler`` as ``("logging", "handlers", "RotatingFileHandler")``.
+
+	Parameters
+	----------
+	cls_base : ast.expr
+		One entry of a ``ClassDef.bases``.
+
+	Returns
+	-------
+	tuple of str
+		The dotted path, root first; empty when the base is not a name, attribute or subscript.
+	"""
+	while isinstance(cls_base, ast.Subscript):
+		cls_base = cls_base.value
+	list_attrs = []
+	while isinstance(cls_base, ast.Attribute):
+		list_attrs.insert(0, cls_base.attr)
+		cls_base = cls_base.value
+	if not isinstance(cls_base, ast.Name):
+		return ()
+	return (cls_base.id, *list_attrs)
+
+
+def member_of(cls_obj: object, str_member: str) -> object:
+	"""Return one step of a dotted base path: an attribute, or a not-yet-imported submodule.
+
+	``import logging.handlers`` binds ``logging``, and ``logging.handlers`` is an attribute only
+	once that submodule has been imported, so a module falls back to importing it.
+
+	Parameters
+	----------
+	cls_obj : object
+		A module or class, or ``None`` when an earlier step failed.
+	str_member : str
+		The next name in the path.
+
+	Returns
+	-------
+	object
+		The member, or ``None`` when it does not exist.
+	"""
+	if hasattr(cls_obj, str_member):
+		return getattr(cls_obj, str_member)
+	if not isinstance(cls_obj, types.ModuleType):
+		return None
+	return importlib.import_module(f"{cls_obj.__name__}.{str_member}")
+
+
 def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	"""Import and return a third-party base class, or ``None`` when it is local or unresolvable.
 
@@ -478,24 +536,18 @@ def external_base(cls_base: ast.expr, dict_imports: dict) -> object:
 	object
 		The imported class, or ``None`` for local bases and for imports that fail.
 	"""
-	str_member = ""
-	if isinstance(cls_base, ast.Name):
-		tuple_origin = dict_imports.get(cls_base.id)
-		if not tuple_origin or not tuple_origin[1]:
-			return None
-	elif isinstance(cls_base, ast.Attribute) and isinstance(cls_base.value, ast.Name):
-		tuple_origin = dict_imports.get(cls_base.value.id)
-		if not tuple_origin:
-			return None
-		str_member = cls_base.attr
-	else:
+	tuple_path = base_path(cls_base)
+	if not tuple_path:
+		return None
+	tuple_origin = dict_imports.get(tuple_path[0])
+	if not tuple_origin or (len(tuple_path) == 1 and not tuple_origin[1]):
 		return None
 	str_module, str_attr = tuple_origin
 	if str_module.split(".")[0] in local_packages(PATH_ROOT):
 		return None
 	try:
 		cls_origin = import_origin(str_module, str_attr)
-		return getattr(cls_origin, str_member, None) if str_member else cls_origin
+		return functools.reduce(member_of, tuple_path[1:], cls_origin)
 	except (Exception, SystemExit):  # noqa: BLE001
 		return None
 
@@ -526,8 +578,33 @@ def declares_method(cls_base_type: object, str_method: str) -> bool:
 	)
 
 
-def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_parents: dict) -> bool:
-	"""Return whether a method overrides one declared by an imported third-party base.
+def base_method_params(cls_base_type: object, str_method: str) -> frozenset:
+	"""Return the parameter names a base class's method declares, empty when unreadable.
+
+	Parameters
+	----------
+	cls_base_type : object
+		The imported base.
+	str_method : str
+		The method name.
+
+	Returns
+	-------
+	frozenset of str
+		The names in the base method's signature; empty when the signature cannot be read, so
+		an unreadable base exempts nothing.
+	"""
+	try:
+		return frozenset(inspect.signature(getattr(cls_base_type, str_method)).parameters)
+	except (AttributeError, TypeError, ValueError):
+		return frozenset()
+
+
+def overridden_params(cls_class: ast.ClassDef, str_method: str, dict_parents: dict) -> frozenset:
+	"""Return the parameter names a method inherits from an overridden third-party method.
+
+	Only the names the base signature declares are the base's choice: a parameter the subclass
+	adds to the override is the repository's own name and keeps the naming rule.
 
 	Parameters
 	----------
@@ -540,15 +617,18 @@ def overrides_external(cls_class: ast.ClassDef, str_method: str, dict_parents: d
 
 	Returns
 	-------
-	bool
-		True when any third-party base declares a method of that name.
+	frozenset of str
+		The union of the parameter names of every third-party base method of that name.
 	"""
 	dict_imports = class_imports(cls_class, dict_parents)
-	for cls_base in cls_class.bases:
-		cls_base_type = external_base(cls_base, dict_imports)
-		if cls_base_type is not None and declares_method(cls_base_type, str_method):
-			return True
-	return False
+	list_types = [external_base(cls_base, dict_imports) for cls_base in cls_class.bases]
+	return frozenset().union(
+		*(
+			base_method_params(cls_base_type, str_method)
+			for cls_base_type in list_types
+			if cls_base_type is not None and declares_method(cls_base_type, str_method)
+		)
+	)
 
 
 def union_members(cls_annotation: ast.expr) -> list:
@@ -848,7 +928,7 @@ def is_exempt(
 	if str_name in tuple_fixtures and is_fixture_consumer(cls_owner, path_file):
 		return True
 	cls_class = dict_parents.get(cls_owner)
-	return isinstance(cls_class, ast.ClassDef) and overrides_external(
+	return isinstance(cls_class, ast.ClassDef) and str_name in overridden_params(
 		cls_class, cls_owner.name, dict_parents
 	)
 
@@ -1122,7 +1202,8 @@ def main(list_argv: list) -> int:
 	Returns
 	-------
 	int
-		1 when the check finds an unprefixed name, 2 for an unknown option, otherwise 0.
+		1 when the check finds an unprefixed name, 2 for an unknown option, 3 when the prefix
+		table cannot be read (so a broken gate never looks like a finding), otherwise 0.
 	"""
 	bool_report = "--report" in list_argv
 	bool_mismatches = "--mismatches" in list_argv
@@ -1131,7 +1212,11 @@ def main(list_argv: list) -> int:
 		print(f"unknown option(s): {' '.join(list_unknown)}", file=sys.stderr)
 		return 2
 	list_files = [str_arg for str_arg in list_argv if not str_arg.startswith("-")]
-	tuple_prefixes = table_prefixes()
+	try:
+		tuple_prefixes = table_prefixes()
+	except (OSError, ValueError) as cls_exc:
+		print(f"cannot read the prefix table: {cls_exc}", file=sys.stderr)
+		return INT_TABLE_UNREADABLE
 	tuple_fixtures = () if bool_mismatches and not bool_report else pytest_fixture_registry()
 	list_paths = python_files(list_files)
 	if bool_report:
