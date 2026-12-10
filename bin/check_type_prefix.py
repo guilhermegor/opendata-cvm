@@ -27,8 +27,8 @@ Exempt, because the code does not choose the name:
 - a parameter of a method that directly overrides a non-dunder method declared (outside
   ``object``) by an imported third-party base class, resolved by importing the base, because
   the override must keep the parent's keyword names. Only names in the base method's own
-  signature are exempt: a parameter the override adds is the repository's choice. Dunders such as ``__init__`` are not
-  exempt: their parameters are the subclass's own choice.
+  signature are exempt: a parameter the override adds is the repository's choice. Dunders
+  such as ``__init__`` are not exempt: their parameters are the subclass's own choice.
 
 A line-scoped opt-out, ``# prefix-ok: <reason>`` (the reason is required, as with
 ``# dtype-ok:`` in ``check_dtypes``), exempts every binding on that line: use it for a name the
@@ -73,6 +73,9 @@ TUPLE_PSEUDO_FIXTURES = ("request",)
 TUPLE_RECEIVERS = ("self", "cls")
 TUPLE_FLAGS = ("--report", "--mismatches")
 INT_TABLE_UNREADABLE = 3
+INT_INPUT_UNREADABLE = 4
+TUPLE_UNREADABLE_SOURCES = ("io", "syntax")
+TUPLE_TYPE_ALIAS = (getattr(ast, "TypeAlias", ()),)
 RE_OPT_OUT = re.compile(r"#\s*prefix-ok:\s*\S")
 TUPLE_FRAMEWORK_NAMES = ("model_config", "pytestmark", "pytest_plugins")
 DICT_ANNOTATION_PREFIX = {
@@ -197,7 +200,34 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 				is_fixture_decorator(cls_dec) for cls_dec in cls_node.decorator_list
 			):
 				list_names.append(fixture_public_name(cls_node))
+			elif isinstance(cls_node, ast.Assign) and is_fixture_application(cls_node.value):
+				list_names.extend(
+					cls_target.id
+					for cls_target in cls_node.targets
+					if isinstance(cls_target, ast.Name)
+				)
 	return list_names
+
+
+def is_fixture_application(cls_value: ast.expr) -> bool:
+	"""Return whether an expression applies ``fixture`` to a function: ``fixture(...)(fn)``.
+
+	Parameters
+	----------
+	cls_value : ast.expr
+		The right-hand side of an assignment.
+
+	Returns
+	-------
+	bool
+		True for ``pytest.fixture()(fn)`` and ``pytest.fixture(fn)``, the assignment forms a plugin
+		uses to publish one function under several names (pytest-mock's ``mocker`` family).
+	"""
+	if not isinstance(cls_value, ast.Call):
+		return False
+	return is_fixture_decorator(cls_value) or (
+		isinstance(cls_value.func, ast.Call) and is_fixture_decorator(cls_value.func)
+	)
 
 
 def is_fixture_decorator(cls_dec: ast.expr) -> bool:
@@ -263,11 +293,13 @@ def entry_point_path(str_value: str) -> pathlib.Path | None:
 		return pathlib.Path(cls_spec.origin) if cls_spec.origin else None
 	if not cls_spec.submodule_search_locations:
 		return None
-	path_sub = pathlib.Path(next(iter(cls_spec.submodule_search_locations)), *list_parts[1:])
-	path_file = path_sub.with_suffix(".py")
-	if path_file.is_file():
-		return path_file
-	return path_sub if path_sub.is_dir() else None
+	for str_loc in cls_spec.submodule_search_locations:
+		path_sub = pathlib.Path(str_loc, *list_parts[1:])
+		if path_sub.with_suffix(".py").is_file():
+			return path_sub.with_suffix(".py")
+		if path_sub.is_dir():
+			return path_sub
+	return None
 
 
 @functools.cache
@@ -298,6 +330,7 @@ def pytest_fixture_registry() -> tuple:
 
 
 TUPLE_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+TUPLE_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
 def import_bindings(cls_node: ast.AST) -> list:
@@ -372,6 +405,13 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 		list_bindings.extend(import_bindings(cls_node))
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
 			list_bindings.append((cls_node.lineno, cls_node.id, None))
+		if isinstance(cls_node, TUPLE_COMPREHENSIONS):
+			list_bindings.extend(
+				(cls_walrus.lineno, cls_walrus.target.id, None)
+				for cls_walrus in ast.walk(cls_node)
+				if isinstance(cls_walrus, ast.NamedExpr)
+			)
+			continue
 		if isinstance(cls_node, TUPLE_SCOPE_NODES):
 			if not isinstance(cls_node, ast.Lambda):
 				list_bindings.append((cls_node.lineno, cls_node.name, None))
@@ -384,8 +424,10 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 	"""Map each imported alias visible where a class statement runs to its origin.
 
 	Only the scopes enclosing the class count, innermost last so it wins, and only bindings
-	made before the class statement: an import inside an unrelated function, or one shadowed
-	by a later local definition, does not resolve the class's bases.
+	made before the class statement. A class body is visible only to a class statement written
+	directly in it, never from a method or a nested class body, as at runtime. An import inside
+	an unrelated function, or one shadowed by a later local definition, does not resolve the
+	class's bases.
 
 	Parameters
 	----------
@@ -402,7 +444,9 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 	list_scopes = []
 	cls_node = dict_parents.get(cls_class)
 	while cls_node is not None:
-		if isinstance(cls_node, (ast.Module, *TUPLE_SCOPE_NODES[:3])):
+		if isinstance(cls_node, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef) or (
+			isinstance(cls_node, ast.ClassDef) and not list_scopes
+		):
 			list_scopes.append(cls_node)
 		cls_node = dict_parents.get(cls_node)
 	dict_map = {}
@@ -421,7 +465,7 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 
 @functools.cache
 def local_packages(path_root: pathlib.Path) -> tuple:
-	"""Name the first-party modules: ``src/`` packages, ``tests`` and the ``bin/`` scripts.
+	"""Name the first-party modules: every ``src/`` entry, ``tests`` and the ``bin/`` scripts.
 
 	Parameters
 	----------
@@ -439,9 +483,10 @@ def local_packages(path_root: pathlib.Path) -> tuple:
 	list_names.extend(path_bin.stem for path_bin in (path_root / "bin").glob("*.py"))
 	if path_src.is_dir():
 		list_names.extend(
-			path_pkg.name
-			for path_pkg in path_src.iterdir()
-			if (path_pkg / "__init__.py").is_file()
+			path_entry.stem if path_entry.is_file() else path_entry.name
+			for path_entry in path_src.iterdir()
+			if (path_entry.suffix == ".py" and path_entry.is_file())
+			or (path_entry.is_dir() and not path_entry.name.startswith((".", "__")))
 		)
 	return tuple(sorted(list_names))
 
@@ -620,6 +665,8 @@ def overridden_params(cls_class: ast.ClassDef, str_method: str, dict_parents: di
 	frozenset of str
 		The union of the parameter names of every third-party base method of that name.
 	"""
+	if not cls_class.bases:
+		return frozenset()
 	dict_imports = class_imports(cls_class, dict_parents)
 	list_types = [external_base(cls_base, dict_imports) for cls_base in cls_class.bases]
 	return frozenset().union(
@@ -818,6 +865,8 @@ def binding_sites(cls_tree: ast.Module) -> list:
 	list_sites = []
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
+			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS):
+				continue
 			str_source = binding_kind(cls_node, dict_parents)
 			list_sites.append((cls_node.id, cls_node.lineno, str_source, cls_node))
 		elif isinstance(cls_node, ast.arg):
@@ -849,6 +898,27 @@ def owner_function(cls_arg: ast.arg, dict_parents: dict) -> ast.AST | None:
 	return dict_parents.get(dict_parents.get(cls_arg))
 
 
+def enclosing_class(cls_func: ast.AST, dict_parents: dict) -> ast.ClassDef | None:
+	"""Return the class whose body defines a function, looking through ``if``/``try``/``with``.
+
+	Parameters
+	----------
+	cls_func : ast.AST
+		A function definition.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	ast.ClassDef or None
+		The class when no scope sits between it and the function, otherwise ``None``.
+	"""
+	cls_cur = dict_parents.get(cls_func)
+	while cls_cur is not None and not isinstance(cls_cur, (ast.Module, *TUPLE_SCOPE_NODES)):
+		cls_cur = dict_parents.get(cls_cur)
+	return cls_cur if isinstance(cls_cur, ast.ClassDef) else None
+
+
 def is_receiver(str_name: str, str_source: str, cls_node: ast.AST, dict_parents: dict) -> bool:
 	"""Return whether a binding is the receiver the language injects, not a name the code chooses.
 
@@ -874,7 +944,7 @@ def is_receiver(str_name: str, str_source: str, cls_node: ast.AST, dict_parents:
 	cls_owner = owner_function(cls_node, dict_parents)
 	if not isinstance(cls_owner, ast.FunctionDef | ast.AsyncFunctionDef):
 		return False
-	if not isinstance(dict_parents.get(cls_owner), ast.ClassDef):
+	if enclosing_class(cls_owner, dict_parents) is None:
 		return False
 	list_params = [*cls_owner.args.posonlyargs, *cls_owner.args.args]
 	return bool(list_params) and list_params[0] is cls_node
@@ -927,8 +997,8 @@ def is_exempt(
 		return True
 	if str_name in tuple_fixtures and is_fixture_consumer(cls_owner, path_file):
 		return True
-	cls_class = dict_parents.get(cls_owner)
-	return isinstance(cls_class, ast.ClassDef) and str_name in overridden_params(
+	cls_class = enclosing_class(cls_owner, dict_parents)
+	return cls_class is not None and str_name in overridden_params(
 		cls_class, cls_owner.name, dict_parents
 	)
 
@@ -1191,6 +1261,47 @@ def unknown_options(list_argv: list) -> list:
 	]
 
 
+def run_gate(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple) -> int:
+	"""Print every finding and return the gate's exit code.
+
+	Parameters
+	----------
+	list_paths : list of pathlib.Path
+		Files to check.
+	tuple_prefixes : tuple of str
+		The table vocabulary.
+	tuple_fixtures : tuple of str
+		The pytest-injected fixture names.
+
+	Returns
+	-------
+	int
+		4 when a file cannot be read or parsed (broken input is never a naming finding), 1 when
+		a name lacks its prefix, otherwise 0.
+	"""
+	int_total = 0
+	int_broken = 0
+	for path_file in list_paths:
+		for int_line, str_name, str_kind, str_source in file_findings(
+			path_file, tuple_prefixes, tuple_fixtures
+		):
+			if str_source in TUPLE_UNREADABLE_SOURCES:
+				print(f"{show(path_file)}: cannot read or parse the file ({str_source})")
+				int_broken += 1
+				continue
+			print(
+				f"{show(path_file)}:{int_line}: {str_name} ({str_kind} {str_source}) lacks prefix"
+			)
+			int_total += 1
+	if int_broken:
+		return INT_INPUT_UNREADABLE
+	if int_total:
+		print(f"\n{int_total} unprefixed name(s). Prefixes come from .claude/CLAUDE.md.")
+		return 1
+	print(f"type prefixes OK ({len(list_paths)} file(s) checked)")
+	return 0
+
+
 def main(list_argv: list) -> int:
 	"""Run the gate, the report or the mismatch measurement.
 
@@ -1203,7 +1314,8 @@ def main(list_argv: list) -> int:
 	-------
 	int
 		1 when the check finds an unprefixed name, 2 for an unknown option, 3 when the prefix
-		table cannot be read (so a broken gate never looks like a finding), otherwise 0.
+		table cannot be read and 4 when a scanned file cannot be read or parsed (so broken input
+		never looks like a finding), otherwise 0.
 	"""
 	bool_report = "--report" in list_argv
 	bool_mismatches = "--mismatches" in list_argv
@@ -1221,24 +1333,11 @@ def main(list_argv: list) -> int:
 	list_paths = python_files(list_files)
 	if bool_report:
 		print_report(list_paths, tuple_prefixes, tuple_fixtures)
-		return 0
 	if bool_mismatches:
 		print_mismatches(list_paths, tuple_prefixes)
+	if bool_report or bool_mismatches:
 		return 0
-	int_total = 0
-	for path_file in list_paths:
-		for int_line, str_name, str_kind, str_source in file_findings(
-			path_file, tuple_prefixes, tuple_fixtures
-		):
-			print(
-				f"{show(path_file)}:{int_line}: {str_name} ({str_kind} {str_source}) lacks prefix"
-			)
-			int_total += 1
-	if int_total:
-		print(f"\n{int_total} unprefixed name(s). Prefixes come from .claude/CLAUDE.md.")
-		return 1
-	print(f"type prefixes OK ({len(list_paths)} file(s) checked)")
-	return 0
+	return run_gate(list_paths, tuple_prefixes, tuple_fixtures)
 
 
 if __name__ == "__main__":

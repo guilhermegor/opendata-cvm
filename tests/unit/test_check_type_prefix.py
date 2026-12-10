@@ -7,6 +7,7 @@ source with the exemption withdrawn is reported.
 
 import importlib.util
 from pathlib import Path
+import sys
 import tokenize
 from unittest.mock import Mock
 
@@ -702,3 +703,159 @@ def test_opt_out_failure_is_a_finding_not_a_crash(
 def test_opt_out_lines_are_a_frozenset() -> None:
 	"""Membership is O(1) per binding, not a tuple scan."""
 	assert cls_ctp.opt_out_lines("x = 1  # prefix-ok: public\n") == frozenset({1})
+
+
+def test_assignment_form_plugin_fixtures_are_collected(tmp_path: Path) -> None:
+	"""``mocker = pytest.fixture()(_mocker)`` (pytest-mock's own form) registers its names."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text(
+		"import pytest\nmocker = pytest.fixture()(_m)\n"
+		"class_mocker = pytest.fixture(scope='class')(_m)\n",
+		encoding="utf-8",
+	)
+	assert cls_ctp.fixture_names_in(path_file) == ["mocker", "class_mocker"]
+
+
+def test_unrelated_call_assignment_is_not_a_fixture(tmp_path: Path) -> None:
+	"""Negative control: only a ``fixture`` call, applied to a function, registers a name."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text("other = wrap()(_m)\nplain = fixture_like(_m)\n", encoding="utf-8")
+	assert cls_ctp.fixture_names_in(path_file) == []
+
+
+def test_broken_input_exits_with_its_own_code(tmp_path: Path) -> None:
+	"""A file the gate cannot read is not a naming finding: it exits 4, never 1."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def (:\n", encoding="utf-8")
+	assert cls_ctp.main([str(path_file)]) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_broken_input_is_not_reported_as_a_missing_prefix(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""The message names the unreadable file instead of claiming it lacks a prefix."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def (:\n", encoding="utf-8")
+	cls_ctp.main([str(path_file)])
+	assert "lacks prefix" not in capsys.readouterr().out
+
+
+def test_annotation_prefixes_are_a_subset_of_the_table() -> None:
+	"""``--mismatches`` cannot measure against a prefix the table no longer defines."""
+	list_used = [
+		str_pre for tuple_pre in cls_ctp.DICT_ANNOTATION_PREFIX.values() for str_pre in tuple_pre
+	]
+	assert set(list_used) <= set(TUPLE_PREFIXES)
+
+
+_STR_CLASS_IN_METHOD = (
+	"class Outer:\n\tfrom json import JSONEncoder\n"
+	"\tdef m(self):\n\t\tclass E(JSONEncoder):\n"
+	"\t\t\tdef default(self, o):\n\t\t\t\treturn 1\n"
+)
+_STR_CLASS_IN_CLASS = (
+	"class Outer:\n\tfrom json import JSONEncoder\n"
+	"\tclass E(JSONEncoder):\n\t\tdef default(self, o):\n\t\t\treturn 1\n"
+)
+_STR_CLASS_IN_CLASS_IN_CLASS = (
+	"class A:\n\tfrom json import JSONEncoder\n\tclass B:\n"
+	"\t\tclass E(JSONEncoder):\n\t\t\tdef default(self, o):\n\t\t\t\treturn 1\n"
+)
+
+
+def test_class_scope_is_not_visible_from_a_method(tmp_path: Path) -> None:
+	"""An import in a class body does not resolve a base inside one of its methods."""
+	assert _names(tmp_path, _STR_CLASS_IN_METHOD) == ["o"]
+
+
+def test_class_scope_is_visible_to_a_class_statement_in_the_body(tmp_path: Path) -> None:
+	"""Negative control: a class statement directly in the body evaluates its bases there."""
+	assert _names(tmp_path, _STR_CLASS_IN_CLASS) == []
+
+
+def test_class_scope_is_not_visible_through_a_nested_class(tmp_path: Path) -> None:
+	"""Only the innermost class body counts: ``A``'s names are invisible to ``B``'s bases."""
+	assert _names(tmp_path, _STR_CLASS_IN_CLASS_IN_CLASS) == ["o"]
+
+
+def test_comprehension_target_does_not_shadow_an_import(tmp_path: Path) -> None:
+	"""A comprehension has its own scope, so its target does not rebind the import."""
+	str_src = (
+		"from json import JSONEncoder as Base\nlist_x = [Base for Base in range(3)]\n"
+		"class E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert "o" not in _names(tmp_path, str_src)
+
+
+def test_loop_target_still_shadows_an_import(tmp_path: Path) -> None:
+	"""Negative control: a ``for`` statement binds in the enclosing scope."""
+	str_src = (
+		"from json import JSONEncoder as Base\nfor Base in range(3):\n\tpass\n"
+		"class E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert "o" in _names(tmp_path, str_src)
+
+
+def test_method_under_an_if_in_a_class_keeps_its_receiver(tmp_path: Path) -> None:
+	"""``if``/``try`` in a class body does not turn its methods into plain functions."""
+	assert _names(tmp_path, "class A:\n\tif True:\n\t\tdef m(self):\n\t\t\tpass\n") == []
+
+
+def test_method_under_a_try_in_a_class_keeps_its_override_exemption(tmp_path: Path) -> None:
+	"""A third-party override defined under ``try`` still inherits the base's names."""
+	str_src = (
+		"from json import JSONEncoder\nclass E(JSONEncoder):\n\ttry:\n"
+		"\t\tdef default(self, o):\n\t\t\treturn 1\n\texcept ValueError:\n\t\tpass\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 needs Python 3.12")
+def test_type_alias_statement_is_not_a_variable(tmp_path: Path) -> None:
+	"""``type Alias = int`` names a type, like a class, so it carries no value prefix."""
+	assert _names(tmp_path, "type Alias = int\n") == []
+
+
+def test_entry_point_searches_every_namespace_location(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A namespace package spans directories; the plugin module may sit in a later one."""
+	path_first = tmp_path / "a" / "nsplug411"
+	path_second = tmp_path / "b" / "nsplug411"
+	path_first.mkdir(parents=True)
+	path_second.mkdir(parents=True)
+	(path_second / "plugin.py").write_text("", encoding="utf-8")
+	monkeypatch.syspath_prepend(str(tmp_path / "b"))
+	monkeypatch.syspath_prepend(str(tmp_path / "a"))
+	assert cls_ctp.entry_point_path("nsplug411.plugin") == path_second / "plugin.py"
+
+
+def test_single_module_and_namespace_src_entries_are_first_party(tmp_path: Path) -> None:
+	"""A ``src/foo.py`` and a ``src/ns/`` with no ``__init__`` are repository code."""
+	(tmp_path / "src" / "ns").mkdir(parents=True)
+	(tmp_path / "src" / "single411.py").write_text("", encoding="utf-8")
+	(tmp_path / "src" / "pkg").mkdir()
+	(tmp_path / "src" / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+	assert {"single411", "ns", "pkg"} <= set(cls_ctp.local_packages(tmp_path))
+
+
+def test_class_without_bases_never_resolves_imports(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""A base-less class cannot override anything, so no scope walk is paid for it."""
+	import ast
+
+	cls_class = ast.parse("class A:\n\tdef m(self, x): pass").body[0]
+	fn_walk = Mock()
+	monkeypatch.setattr(cls_ctp, "class_imports", fn_walk)
+	cls_ctp.overridden_params(cls_class, "m", {})
+	assert not fn_walk.called
+
+
+def test_report_and_mismatches_together_run_both(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""``--report --mismatches`` prints both measurements instead of silently dropping one."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def f(int_x: str):\n\tpass\n", encoding="utf-8")
+	cls_ctp.main(["--report", "--mismatches", str(path_file)])
+	str_out = capsys.readouterr().out
+	assert "TOTAL" in str_out and "mismatch(es)" in str_out
