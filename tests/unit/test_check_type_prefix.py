@@ -1030,23 +1030,31 @@ def test_required_fixture_parameter_is_still_exempt(tmp_path: Path) -> None:
 	assert _names(tmp_path, "def test_a(tmp_path):\n\tpass\n", ("tmp_path",), "tests/t.py") == []
 
 
+_CLS_DENIED = PermissionError(13, "Permission denied", "locked")
+
+
+def _walk_denied(path_top: Path, **dict_kwargs: object) -> object:
+	"""Stand in for ``os.walk`` on a directory it cannot list: report it, yield nothing."""
+	dict_kwargs["onerror"](_CLS_DENIED)
+	return iter(())
+
+
+def _files_with_error(list_argv: list, list_errors: list) -> list:
+	"""Stand in for ``python_files`` on a scan that hit an unreadable directory."""
+	list_errors.append(_CLS_DENIED)
+	return []
+
+
 def test_unreadable_directory_fails_the_full_scan(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	"""A directory the walk cannot read is reported, and the gate exits 4 instead of 0."""
-	path_bin = tmp_path / "bin"
-	path_bin.mkdir()
-	path_locked = path_bin / "locked"
-	path_locked.mkdir()
-	(path_locked / "m.py").write_text("x = 1\n", encoding="utf-8")
-	path_locked.chmod(0)
+	"""A directory the walk cannot read lands in ``list_errors``, whatever the platform or user."""
+	(tmp_path / "bin").mkdir()
 	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path)
+	monkeypatch.setattr(cls_ctp.os, "walk", _walk_denied)
 	list_errors = []
-	try:
-		cls_ctp.python_files([], list_errors)
-	finally:
-		path_locked.chmod(0o700)
-	assert [cls_error.filename for cls_error in list_errors] == [str(path_locked)]
+	cls_ctp.python_files([], list_errors)
+	assert list_errors == [_CLS_DENIED]
 
 
 def test_gate_exits_4_when_the_scan_hit_an_unreadable_directory(
@@ -1084,3 +1092,59 @@ def test_module_level_rebinding_drops_an_imported_type_factory(tmp_path: Path) -
 def test_untouched_imported_type_factory_stays_a_type_declaration(tmp_path: Path) -> None:
 	"""Negative control: with no rebinding the imported ``TypeVar`` still names a type."""
 	assert _names(tmp_path, "from typing import TypeVar\nT = TypeVar('T')\n") == []
+
+
+def test_assignment_form_fixture_uses_its_name_alias(tmp_path: Path) -> None:
+	"""``mocker = fixture(name="m")(impl)`` is requested as ``m``, not ``mocker``."""
+	path_file = tmp_path / "plug.py"
+	path_file.write_text('mocker = pytest.fixture(name="m")(_impl)\n', encoding="utf-8")
+	assert cls_ctp.fixture_names_in(path_file) == ["m"]
+
+
+def test_comprehension_target_on_the_right_hand_side_is_not_a_rebinding(tmp_path: Path) -> None:
+	"""Only assignment targets rebind; a comprehension variable in the value does not."""
+	str_src = (
+		"from typing import TypeVar\nlist_x = [TypeVar for TypeVar in range(2)]\n"
+		"T = TypeVar('T')\n"
+	)
+	assert "T" not in _names(tmp_path, str_src)
+
+
+def test_rebinding_under_a_module_level_if_drops_the_factory(tmp_path: Path) -> None:
+	"""A ``def`` under a top-level ``if`` still rebinds the imported name."""
+	str_src = (
+		"from typing import TypeVar\nif True:\n\tdef TypeVar(str_name):\n\t\treturn str_name\n"
+		"value = TypeVar('a')\n"
+	)
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_rebinding_the_typing_module_alias_drops_the_factory(tmp_path: Path) -> None:
+	"""``typing = something`` replaces the module, so ``typing.TypeVar(...)`` is a value."""
+	str_src = "import typing\ntyping = object()\nvalue = typing.TypeVar('a')\n"
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_typing_import_inside_a_function_does_not_bind_the_module(tmp_path: Path) -> None:
+	"""``from typing import TypeVar as TV`` in a function leaves ``TV`` unbound at module scope."""
+	str_src = "def int_f():\n\tfrom typing import TypeVar as TV\nT = TV('T')\n"
+	assert "T" in _names(tmp_path, str_src)
+
+
+def test_mismatches_survive_a_recursion_error(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A pathological file does not abort ``--mismatches``: it is skipped like a syntax error."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	monkeypatch.setattr(cls_ctp.ast, "parse", Mock(side_effect=RecursionError))
+	assert cls_ctp.mismatch_findings(path_file, _prefixes()) == []
+
+
+def test_report_mode_prints_the_directories_it_could_not_read(
+	monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+	"""``--report`` stays exit 0 but names an unreadable directory instead of hiding it."""
+	monkeypatch.setattr(cls_ctp, "python_files", _files_with_error)
+	cls_ctp.main(["--report"])
+	assert "locked: cannot read the directory" in capsys.readouterr().out

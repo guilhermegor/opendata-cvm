@@ -22,8 +22,11 @@ Exempt, because the code does not choose the name:
   repository chose those names;
 - a module- or class-level ``model_config`` / ``pytestmark`` / ``pytest_plugins``, which pydantic
   and pytest read by that exact name;
-- every parameter of a ``pytest_*`` hook implementation under ``tests/``, which pluggy matches
-  by name;
+- every parameter of a module-level ``pytest_*`` hook implementation in a ``conftest.py`` under
+  ``tests/``, which pluggy matches by name;
+- a top-level ``collect_ignore`` / ``collect_ignore_glob`` (pytest reads them by name), and a
+  name that declares a type: ``X: TypeAlias = ...``, ``type X = ...`` and a call to the
+  imported ``typing`` ``TypeVar`` / ``ParamSpec`` / ``TypeVarTuple`` / ``NewType``;
 - a parameter of a method that directly overrides a non-dunder method declared (outside
   ``object``) by an imported third-party base class, resolved by importing the base, because
   the override must keep the parent's keyword names. Only names in the base method's own
@@ -217,12 +220,29 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 			):
 				list_names.append(fixture_public_name(cls_node))
 			elif isinstance(cls_node, ast.Assign) and is_fixture_application(cls_node.value):
-				list_names.extend(
-					cls_target.id
-					for cls_target in cls_node.targets
-					if isinstance(cls_target, ast.Name)
-				)
+				list_names.extend(assignment_fixture_names(cls_node))
 	return list_names
+
+
+def assignment_fixture_names(cls_assign: ast.Assign) -> list:
+	"""Return the names a ``name = fixture(...)(fn)`` assignment is requested by.
+
+	Parameters
+	----------
+	cls_assign : ast.Assign
+		An assignment whose value applies ``fixture``.
+
+	Returns
+	-------
+	list of str
+		The literal ``name=`` of the fixture call when present, else the assignment targets.
+	"""
+	cls_value = cls_assign.value
+	cls_fixture = cls_value if is_fixture_decorator(cls_value) else cls_value.func
+	for cls_kw in cls_fixture.keywords:
+		if cls_kw.arg == "name" and isinstance(cls_kw.value, ast.Constant):
+			return [str(cls_kw.value.value)]
+	return [cls_target.id for cls_target in cls_assign.targets if isinstance(cls_target, ast.Name)]
 
 
 def is_fixture_application(cls_value: ast.expr) -> bool:
@@ -919,6 +939,35 @@ def binding_kind(cls_name: ast.Name, dict_parents: dict) -> str:
 	return dict_source.get(type(cls_parent), "assign")
 
 
+def module_statements(cls_tree: ast.Module) -> list:
+	"""List the statements that run at module scope, descending into ``if``/``try``/``with``.
+
+	Parameters
+	----------
+	cls_tree : ast.Module
+		A parsed source file.
+
+	Returns
+	-------
+	list of ast.stmt
+		Every statement not nested in a function or class body (the ``def``/``class`` itself
+		is included).
+	"""
+	list_found = []
+	list_stack = list(reversed(cls_tree.body))
+	while list_stack:
+		cls_stmt = list_stack.pop()
+		list_found.append(cls_stmt)
+		if isinstance(cls_stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+			continue
+		for cls_child in ast.iter_child_nodes(cls_stmt):
+			if isinstance(cls_child, ast.stmt):
+				list_stack.append(cls_child)
+			elif isinstance(cls_child, ast.ExceptHandler):
+				list_stack.extend(cls_child.body)
+	return list_found
+
+
 def module_level_names(cls_tree: ast.Module) -> list:
 	"""List the names a module's top level defines by ``def``, ``class`` or assignment.
 
@@ -933,13 +982,16 @@ def module_level_names(cls_tree: ast.Module) -> list:
 		Names a top-level statement rebinds, so an imported factory they shadow is no longer one.
 	"""
 	list_names = []
-	for cls_stmt in cls_tree.body:
+	for cls_stmt in module_statements(cls_tree):
 		if isinstance(cls_stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
 			list_names.append(cls_stmt.name)
 		elif isinstance(cls_stmt, ast.Assign | ast.AnnAssign):
 			list_names.extend(
 				cls_name.id
-				for cls_name in ast.walk(cls_stmt)
+				for cls_target in (
+					cls_stmt.targets if isinstance(cls_stmt, ast.Assign) else [cls_stmt.target]
+				)
+				for cls_name in ast.walk(cls_target)
 				if isinstance(cls_name, ast.Name) and isinstance(cls_name.ctx, ast.Store)
 			)
 	return list_names
@@ -958,11 +1010,12 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 	tuple
 		``(factory aliases, typing module aliases)``: ``from typing import TypeVar as TV`` gives
 		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. A local ``def TypeVar`` is in neither,
-		and an imported alias that a top-level ``def``, ``class`` or assignment rebinds is dropped.
+		and an imported alias that a module-level ``def``, ``class`` or assignment rebinds is
+		dropped. Only module-scope imports count: one inside a function does not bind the name.
 	"""
 	list_aliases = []
 	list_typing_modules = []
-	for cls_node in ast.walk(cls_tree):
+	for cls_node in module_statements(cls_tree):
 		if (
 			isinstance(cls_node, ast.ImportFrom)
 			and cls_node.level == 0
@@ -980,9 +1033,10 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 				if cls_alias.name in TUPLE_TYPING_MODULES
 			)
 	list_rebound = module_level_names(cls_tree)
-	return [
-		str_name for str_name in list_aliases if str_name not in list_rebound
-	], list_typing_modules
+	return (
+		[str_name for str_name in list_aliases if str_name not in list_rebound],
+		[str_name for str_name in list_typing_modules if str_name not in list_rebound],
+	)
 
 
 def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:
@@ -1300,7 +1354,7 @@ def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
 	"""
 	try:
 		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
-	except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+	except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
 		return []
 	list_found = []
 	dict_variadic = dict.fromkeys(
@@ -1598,6 +1652,7 @@ def main(list_argv: list) -> int:
 	if bool_mismatches:
 		print_mismatches(list_paths, tuple_prefixes)
 	if bool_report or bool_mismatches:
+		report_scan_errors(list_errors)
 		return 0
 	return run_gate(list_paths, tuple_prefixes, tuple_fixtures, list_errors)
 

@@ -65,8 +65,9 @@ um arquivo ilegível, os achados são impressos e o código ainda é `4`.
 Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de função definida
 diretamente no corpo de uma classe (`for cls in ...` e `self = ...` são reportados), fixtures do pytest e de plugins instalados pedidas por
 funções `test_*`/`@fixture` em `tests/`, parâmetros de funções de hook `pytest_*` num `conftest.py` em `tests/`,
-`model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe (vale o escopo
-mais próximo: uma classe dentro de função continua sendo classe), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os
+`model_config`/`pytestmark`/`pytest_plugins`/`collect_ignore`/`collect_ignore_glob` em escopo de módulo ou classe (vale o escopo
+mais próximo: uma classe dentro de função continua sendo classe), nomes que declaram um tipo (`X: TypeAlias = ...`, `type X = ...` e chamadas ao `TypeVar`/
+`ParamSpec`/`TypeVarTuple`/`NewType` importados do `typing`), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os
 parâmetros que constam da assinatura do método da base (um parâmetro que o override
 acrescenta continua exigindo prefixo).
 A classe-base é resolvida pelos imports visíveis no escopo da própria classe; uma base
