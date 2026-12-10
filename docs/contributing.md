@@ -362,7 +362,8 @@ Esta é uma exceção consciente à paridade hook/CI: o gate existe só na CI se
 
 O script guarda o veredito de cada URL em `$(git rev-parse --git-common-dir)/url_check_cache`
 (compartilhado entre worktrees; `URL_CACHE_DIR` sobrescreve): sucessos valem 1 semana, falhas 3xx/4xx
-1 dia, e respostas 5xx ou sem status (offline) nunca são cacheadas. Com `URL_REPORT_FILE` definido,
+1 dia, e respostas 5xx ou sem status (offline) nunca são cacheadas. Depois de consertar um link, rode com
+`URL_CACHE_DIR=$(mktemp -d)` para não ver a falha antiga em cache por até um dia. Com `URL_REPORT_FILE` definido,
 cada ocorrência de um link problemático vira uma linha `status<TAB>arquivo:linha<TAB>url` (a URL é
 sondada uma vez, mas todas as suas posições são listadas) e o script sai com 0; sem ele, sai com 1.
 Um caminho inexistente, ou uma varredura que não encontra nenhum `.py` quando se pede a árvore ou um

@@ -25,6 +25,8 @@ jobs:
           persist-credentials: false
 
       - name: Scan docstring URLs
+        id: scan
+        timeout-minutes: 50
         env:
           URL_REPORT_FILE: ${{ runner.temp }}/dead_urls.tsv
         run: bash bin/test_urls_docstrings.sh src
@@ -36,7 +38,8 @@ jobs:
           TITLE: "Dead URLs in docstrings"
         run: |
           set -euo pipefail
-          number=$(gh issue list --state open --limit 200 \
+          number=$(gh issue list --state open --app github-actions \
+            --search "in:title \"$TITLE\"" \
             --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
           if [[ ! -s "$REPORT" ]]; then
             echo "No dead links."
@@ -69,6 +72,9 @@ jobs:
             table unreachable
           } >"$RUNNER_TEMP/full_body.md"
           head -c 60000 "$RUNNER_TEMP/full_body.md" >"$RUNNER_TEMP/body.md"
+          if (($(wc -c <"$RUNNER_TEMP/full_body.md") > 60000)); then
+            printf '\n\n_...truncated, see the job log._\n' >>"$RUNNER_TEMP/body.md"
+          fi
           if [[ -n "$number" ]]; then
             gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
           else
@@ -76,13 +82,14 @@ jobs:
           fi
 
       - name: Report a failed scan
-        if: failure()
+        if: (failure() || cancelled()) && steps.scan.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: "Dead URLs in docstrings"
         run: |
           set -euo pipefail
-          number=$(gh issue list --state open --limit 200 \
+          number=$(gh issue list --state open --app github-actions \
+            --search "in:title \"$TITLE\"" \
             --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
           msg="The weekly docstring URL job failed before it could report (a crash, a missing path or a timeout, not a dead link): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [[ -n "$number" ]]; then

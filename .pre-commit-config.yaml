@@ -387,5 +387,5 @@ repos:
         language: system
         require_serial: true
         types:
-          - file
+          - python
         verbose: true

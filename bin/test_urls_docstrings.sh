@@ -100,12 +100,12 @@ probe_url_status() {
 	str_status_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 --head \
 		"${list_headers[@]}" "$str_url" 2>/dev/null) || true
 
-	if [[ -z "$str_status_code" || "$str_status_code" -eq 403 || "$str_status_code" -eq 405 ]]; then
+	if [[ -z "$str_status_code" || "$str_status_code" == 403 || "$str_status_code" == 405 ]]; then
 		str_status_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 \
 			"${list_headers[@]}" -H "Upgrade-Insecure-Requests: 1" "$str_url" 2>/dev/null) || true
 	fi
 
-	if [[ "$str_status_code" -eq 403 ]]; then
+	if [[ "$str_status_code" == 403 ]]; then
 		if wget --spider --timeout=10 --user-agent="$STR_URL_USER_AGENT" "$str_url" >/dev/null 2>&1; then
 			str_status_code="200"
 		fi
@@ -228,7 +228,7 @@ scan_file_for_urls() {
 	local str_line
 
 	STR_DOC_QUOTE=""
-	while IFS= read -r str_line; do
+	while IFS= read -r str_line || [[ -n "$str_line" ]]; do
 		int_line_num=$((int_line_num + 1))
 		advance_docstring_state "$str_line"
 		[[ -z "$STR_DOC_TEXT" ]] || check_urls_in_line "$str_file" "$int_line_num" "$STR_DOC_TEXT"

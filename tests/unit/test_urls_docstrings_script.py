@@ -44,6 +44,9 @@ class _Harness:
 			f'#!/bin/bash\necho x >> "{self.path_log}"\nprintf "$FAKE_STATUS"\nexit "$FAKE_EXIT"\n'
 		)
 		path_curl.chmod(0o755)
+		path_wget = path_bin / "wget"
+		path_wget.write_text('#!/bin/bash\nexit "$FAKE_WGET_EXIT"\n')
+		path_wget.chmod(0o755)
 		self.dict_env = {
 			**os.environ,
 			"PATH": f"{path_bin}:{os.environ['PATH']}",
@@ -73,6 +76,7 @@ class _Harness:
 			**self.dict_env,
 			"FAKE_STATUS": str_status,
 			"FAKE_EXIT": str(int_curl_exit),
+			"FAKE_WGET_EXIT": "1",
 			**(dict_extra_env or {}),
 		}
 		cls_proc = subprocess.run(  # noqa: S603  (fixed argv, no shell)
@@ -108,8 +112,8 @@ def test_report_mode_exits_zero_on_dead_link(harness: _Harness) -> None:
 def test_report_mode_records_status_and_url(harness: _Harness) -> None:
 	"""The report row carries the status and the URL."""
 	cls_run = harness.run(harness.path_py, dict_extra_env=harness.dict_report_env)
-	list_row = cls_run.str_report.split("\t")
-	assert (list_row[0], list_row[2].strip()) == ("404", URL)
+	list_row = cls_run.str_report.splitlines()[0].split("\t")
+	assert (list_row[0], list_row[2]) == ("404", URL)
 
 
 def test_a_python_file_argument_is_probed(harness: _Harness) -> None:
@@ -182,6 +186,30 @@ def test_non_python_argument_is_not_scanned(harness: _Harness) -> None:
 	path_txt = harness.tmp_path / "notes.txt"
 	path_txt.write_text(URL)
 	assert harness.run(path_txt).int_probes == 0
+
+
+@pytest.mark.parametrize("str_status", ["403", "405"])
+def test_forbidden_or_method_not_allowed_is_retried_with_get(
+	harness: _Harness, str_status: str
+) -> None:
+	"""A 403/405 on the HEAD request triggers the second (GET) request, then is reported."""
+	cls_run = harness.run(
+		harness.path_py, dict_extra_env=harness.dict_report_env, str_status=str_status
+	)
+	assert (cls_run.int_probes, cls_run.str_report.split("\t")[0]) == (2, str_status)
+
+
+def test_wget_rescue_clears_a_forbidden_link(harness: _Harness) -> None:
+	"""A 403 that wget can fetch counts as alive, so nothing is reported."""
+	dict_env = {**harness.dict_report_env, "FAKE_WGET_EXIT": "0"}
+	cls_run = harness.run(harness.path_py, dict_extra_env=dict_env, str_status="403")
+	assert (cls_run.int_returncode, cls_run.str_report) == (0, "")
+
+
+def test_final_line_without_newline_is_scanned(harness: _Harness) -> None:
+	"""A URL on an unterminated last line is still probed."""
+	harness.path_py.write_text(f'def f():\n\t"""\n\tSee {URL}')
+	assert harness.run(harness.path_py).int_probes > 0
 
 
 def test_connection_failure_is_not_cached(harness: _Harness) -> None:
