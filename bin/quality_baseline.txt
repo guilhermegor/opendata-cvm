@@ -9,12 +9,10 @@ complexity 1 bin/sweep_stale_branches.py
 complexity 2 src/opendata_cvm/_internal/utils/dtypes.py
 complexity 2 src/opendata_cvm/_internal/utils/http_downloader.py
 complexity 1 src/opendata_cvm/_internal/utils/introspection.py
-complexity 3 src/opendata_cvm/_internal/utils/logs.py
 complexity 1 src/opendata_cvm/_internal/utils/meta_parser.py
 complexity 2 src/opendata_cvm/_internal/utils/retry/backoff.py
 complexity 1 src/opendata_cvm/_internal/utils/retry/policy.py
 complexity 3 src/opendata_cvm/_internal/utils/tabular_reader.py
-complexity 1 src/opendata_cvm/_internal/utils/text.py
 complexity 5 src/opendata_cvm/_internal/utils/zip_extractor.py
 complexity 1 src/opendata_cvm/ingestion/_base_meta_reader.py
 complexity 2 src/opendata_cvm/ingestion/fi/doc/cda/cda.py

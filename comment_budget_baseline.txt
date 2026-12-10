@@ -112,14 +112,11 @@ base 46abf1e586d3c07116ef5a150b670ef40a977e9b
 1 src/opendata_cvm/_internal/config/contracts/vlmo_cia_aberta.py
 14 src/opendata_cvm/_internal/utils/dtypes.py
 15 src/opendata_cvm/_internal/utils/http_downloader.py
-14 src/opendata_cvm/_internal/utils/logs.py
-2 src/opendata_cvm/_internal/utils/logs_emitter.py
 9 src/opendata_cvm/_internal/utils/meta_parser.py
 4 src/opendata_cvm/_internal/utils/provenance.py
 4 src/opendata_cvm/_internal/utils/retry/_schedule.py
 2 src/opendata_cvm/_internal/utils/retry/backoff.py
 15 src/opendata_cvm/_internal/utils/tabular_reader.py
-5 src/opendata_cvm/_internal/utils/text.py
 3 src/opendata_cvm/_internal/utils/typing/validate.py
 4 src/opendata_cvm/_internal/utils/zip_extractor.py
 9 src/opendata_cvm/ingestion/_base_meta_reader.py
