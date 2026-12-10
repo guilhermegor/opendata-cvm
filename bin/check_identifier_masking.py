@@ -175,7 +175,7 @@ def _text_problems(
         str_value = cls_match.group(2)
         if not _is_masked_value(str_value):
             continue
-        int_line = int_line_offset + str_text.count("\n", 0, cls_match.start())
+        int_line = int_line_offset + str_text.count("\n", 0, cls_match.start(2))
         list_found.append((int_line, str_value))
     return list_found
 
@@ -206,6 +206,58 @@ def _sql_file_problems(path_file: pathlib.Path) -> list[str]:
     return list_problems
 
 
+def _source_segment(list_lines: list[str], cls_node: ast.expr) -> str:
+    """Return the source text of a node from the cached lines, in O(node size).
+
+    ``ast.get_source_segment`` re-splits the whole module on every call, which is quadratic
+    over a module with many string constants.
+
+    Parameters
+    ----------
+    list_lines : list of str
+        The source, split into lines once by the caller.
+    cls_node : ast.expr
+        A node carrying ``lineno``/``end_lineno``/``col_offset``/``end_col_offset``.
+
+    Returns
+    -------
+    str
+        The node's source text; empty when the node has no end position.
+    """
+    if cls_node.end_lineno is None or cls_node.end_col_offset is None:
+        return ""
+    list_chunk = [
+        str_line.encode("utf-8")
+        for str_line in list_lines[cls_node.lineno - 1 : cls_node.end_lineno]
+    ]
+    list_chunk[-1] = list_chunk[-1][: cls_node.end_col_offset]
+    list_chunk[0] = list_chunk[0][cls_node.col_offset :]
+    return b"\n".join(list_chunk).decode("utf-8")
+
+
+def _call_span_allowed(list_lines: list[str], cls_call: ast.Call) -> bool:
+    """Return whether a marker sits on the call's own lines, not on its receiver's.
+
+    ``a.f(x=1).g(y=2)``: the outer ``Call`` starts at ``a``, so its full span includes the
+    first call's lines. A marker justifying ``x`` must not also excuse ``y``.
+
+    Parameters
+    ----------
+    list_lines : list of str
+        The source file, split into lines.
+    cls_call : ast.Call
+        The call whose own lines (callee name through closing parenthesis) are checked.
+
+    Returns
+    -------
+    bool
+        ``True`` when one of those lines carries a non-empty reason.
+    """
+    int_start = getattr(cls_call.func, "end_lineno", None) or cls_call.lineno
+    int_end = cls_call.end_lineno or cls_call.lineno
+    return any(_line_allowed(list_lines, int_line) for int_line in range(int_start, int_end + 1))
+
+
 def _string_literal_problems(
     cls_tree: ast.Module, path_file: pathlib.Path, list_lines: list[str]
 ) -> list[str]:
@@ -233,12 +285,11 @@ def _string_literal_problems(
     list of str
         Human-readable findings; empty when the file complies.
     """
-    str_source = "\n".join(list_lines)
     list_problems: list[str] = []
     for cls_node in ast.walk(cls_tree):
         if not (isinstance(cls_node, ast.Constant) and isinstance(cls_node.value, str)):
             continue
-        str_segment = ast.get_source_segment(str_source, cls_node) or ""
+        str_segment = _source_segment(list_lines, cls_node)
         list_found = _text_problems(str_segment, path_file, cls_node.lineno)
         counter_seen = collections.Counter(str_value for _, str_value in list_found)
         for _, str_value in _text_problems(cls_node.value, path_file, cls_node.lineno):
@@ -423,7 +474,7 @@ def _keyword_problems(
             continue
         if not _is_masked_value(cls_value.value):
             continue
-        if _span_allowed(list_lines, cls_call):
+        if _call_span_allowed(list_lines, cls_call):
             continue
         list_problems.append(_mask_message(path_file, cls_value.lineno, cls_value.value))
     return list_problems

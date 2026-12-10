@@ -70,7 +70,7 @@ PATH_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 TUPLE_SKIP_DIRS = ("__pycache__", ".git", ".mypy_cache", ".pytest_cache", ".ruff_cache")
 
-_RE_FENCE_OPEN = re.compile(r"^(\s*)(```|~~~)\s*(?:python|py)(?:\s.*)?$")
+_RE_FENCE_OPEN = re.compile(r"^(\s*)(`{3,}|~{3,})\s*(?:python|py)(?:\s.*)?$")
 _RE_ESCAPE_HATCH = re.compile(r"^\s*<!--\s*docs-refs-ok:\s*(\S.*?)\s*-->\s*$")
 _RE_ABS_IMPORT = re.compile(r"^from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+(.+)$")
 
@@ -319,6 +319,25 @@ def parse_names(str_names: str) -> list[str]:
     return list_names
 
 
+def _closes_fence(str_line: str, str_marker: str) -> bool:
+    """Return whether a line closes a fence opened with ``str_marker``.
+
+    Parameters
+    ----------
+    str_line : str
+        The candidate closing line.
+    str_marker : str
+        The opening run of backticks or tildes.
+
+    Returns
+    -------
+    bool
+        ``True`` for a run of the same character at least as long as the opener.
+    """
+    str_run = str_line.strip()
+    return len(str_run) >= len(str_marker) and set(str_run) == {str_marker[0]}
+
+
 def fenced_python_blocks(path_md: pathlib.Path) -> list[tuple[int, list[str], bool]]:
     """Return every fenced ```python block in a markdown file, with its escape-hatch state.
 
@@ -345,7 +364,7 @@ def fenced_python_blocks(path_md: pathlib.Path) -> list[tuple[int, list[str], bo
         elif _RE_FENCE_OPEN.match(str_line):
             str_indent, str_marker = _RE_FENCE_OPEN.match(str_line).groups()
             int_j = int_i + 1
-            while int_j < len(list_lines) and list_lines[int_j].strip() != str_marker:
+            while int_j < len(list_lines) and not _closes_fence(list_lines[int_j], str_marker):
                 int_j += 1
             list_body = [
                 str_body[len(str_indent) :] if str_body.startswith(str_indent) else str_body
@@ -386,6 +405,9 @@ def import_statements(list_body: list[str], int_first_lineno: int) -> list[tuple
         str_module, str_names = cls_match.group(1), cls_match.group(2)
         int_lineno = int_first_lineno + int_i
         str_names = strip_inline_comment(str_names)
+        while str_names.rstrip().endswith("\\") and int_i + 1 < len(list_body):
+            int_i += 1
+            str_names = str_names.rstrip()[:-1] + " " + strip_inline_comment(list_body[int_i])
         if str_names.strip().startswith("(") and ")" not in str_names:
             int_i += 1
             while int_i < len(list_body):

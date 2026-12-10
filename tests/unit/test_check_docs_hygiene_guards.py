@@ -4,8 +4,11 @@ Each guard passes on the real tree, so only a deliberately broken tree proves it
 placebo. ``bin/`` is not a package, so the scripts are loaded by path.
 """
 
+import contextlib
 import importlib.util
+import os
 from pathlib import Path
+import tempfile
 
 import pytest
 
@@ -71,6 +74,18 @@ def test_docs_code_refs_splits_an_alias_on_any_whitespace(tmp_path: Path) -> Non
 def test_docs_code_refs_rejects_a_root_that_is_not_a_directory(tmp_path: Path) -> None:
 	"""A mistyped ``--root`` fails closed instead of reporting that there are no docs."""
 	assert refs.main(["--root", str(tmp_path / "missing")]) == 1
+
+
+def test_docs_code_refs_scans_a_four_tilde_fence(tmp_path: Path) -> None:
+	"""A fence longer than three markers is still a Python block."""
+	path_root = _project(tmp_path, "~~~~python\nfrom pkg.gone import x\n~~~~\n")
+	assert refs.main(["--root", str(path_root)]) == 1
+
+
+def test_docs_code_refs_joins_backslash_continuations(tmp_path: Path) -> None:
+	"""A name on a backslash-continued line is checked like any other."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import thing, \\\n    gone\n```\n")
+	assert refs.main(["--root", str(path_root)]) == 1
 
 
 def _docs_tree(tmp_path: Path, list_nav: list[str], list_pages: list[str]) -> Path:
@@ -229,6 +244,16 @@ def test_docs_code_refs_trusts_all_when_the_module_star_imports(tmp_path: Path) 
 	assert refs.main(["--root", str(path_root)]) == 0
 
 
+def _can_symlink() -> bool:
+	"""Return whether this host lets the process create a directory symlink."""
+	with tempfile.TemporaryDirectory() as str_dir, contextlib.suppress(OSError):
+		os.symlink(str_dir, f"{str_dir}-link", target_is_directory=True)
+		os.unlink(f"{str_dir}-link")
+		return True
+	return False
+
+
+@pytest.mark.skipif(not _can_symlink(), reason="directory symlinks are unavailable on this host")
 def test_docs_code_refs_scans_pages_behind_a_directory_symlink(tmp_path: Path) -> None:
 	"""MkDocs follows directory symlinks, so a broken import behind one must fail."""
 	path_root = _project(tmp_path, "# clean\n")
@@ -360,3 +385,30 @@ def test_identifier_masking_reports_a_non_utf8_file(tmp_path: Path, str_name: st
 	(tmp_path / "src").mkdir()
 	(tmp_path / "src" / str_name).write_bytes("x = 'São'\n".encode("iso-8859-1"))
 	assert mask.main(["--root", str(tmp_path)]) == 1
+
+
+def test_identifier_masking_reads_the_marker_on_the_sql_literal_line(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A comparison split over two lines is annotated on the line of its literal."""
+	(tmp_path / "src").mkdir()
+	(tmp_path / "src" / "q.sql").write_text(
+		"SELECT 1 WHERE CNPJ =\n  '12.345.678/0001-95'; -- identifier-mask-ok: published masked\n",
+		encoding="utf-8",
+	)
+	monkeypatch.chdir(tmp_path)
+	assert mask.main() == 0
+
+
+def test_identifier_masking_marker_does_not_leak_to_a_chained_call(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A marker on the receiver call must not excuse the next call's literal."""
+	str_source = (
+		"q.filter_by(\n"
+		"    cpf='123.456.789-01',  # identifier-mask-ok: CPF is published masked\n"
+		").filter_by(\n"
+		"    cnpj='12.345.678/0001-95',\n"
+		")\n"
+	)
+	assert _masking_exit(tmp_path, str_source, monkeypatch) == 1
