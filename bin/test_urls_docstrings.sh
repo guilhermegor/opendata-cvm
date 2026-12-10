@@ -26,20 +26,15 @@ CACHE_DIR="$(resolve_cache_dir)"
 get_cache() {
 	local url="$1"
 	local str_cache_file
-	str_cache_file="${CACHE_DIR}/$(echo -n "$url" | md5sum | cut -d' ' -f1)"
+	str_cache_file="${CACHE_DIR}/$(printf '%s' "$url" | cksum | tr ' ' '_')"
 
 	if [[ -f "$str_cache_file" ]]; then
-		local int_timestamp
-		int_timestamp=$(stat -c %Y "$str_cache_file")
-		local int_now
-		int_now=$(date +%s)
-
 		local str_cached
 		str_cached=$(cat "$str_cache_file")
 		local int_ttl=$CACHE_TTL
 		[[ "$str_cached" =~ ^2 ]] || int_ttl=$CACHE_TTL_FAIL
 
-		if ((int_now - int_timestamp < int_ttl)); then
+		if [[ -z "$(find "$str_cache_file" -mmin +$((int_ttl / 60)))" ]]; then
 			echo "$str_cached"
 			return 0
 		fi
@@ -51,7 +46,7 @@ set_cache() {
 	local url="$1"
 	local str_status="$2"
 	local str_cache_file
-	str_cache_file="${CACHE_DIR}/$(echo -n "$url" | md5sum | cut -d' ' -f1)"
+	str_cache_file="${CACHE_DIR}/$(printf '%s' "$url" | cksum | tr ' ' '_')"
 	echo "$str_status" >"$str_cache_file"
 }
 
@@ -141,7 +136,7 @@ check_url() {
 	echo "$str_status_code"
 }
 
-declare -A DICT_PROCESSED_URLS=()
+STR_SEEN_URLS=$'\n'
 INT_URL_ERRORS=0
 
 report_url_status() {
@@ -171,8 +166,8 @@ check_urls_in_line() {
 		str_url="${BASH_REMATCH[1]}"
 		str_line="${str_line#*"$str_url"}"
 
-		[[ -n "${DICT_PROCESSED_URLS[$str_url]:-}" ]] && continue
-		DICT_PROCESSED_URLS["$str_url"]=1
+		[[ "$STR_SEEN_URLS" == *$'\n'"$str_url"$'\n'* ]] && continue
+		STR_SEEN_URLS+="$str_url"$'\n'
 
 		[[ "$str_url" =~ (https?://[^/]+)$ ]] && continue
 
@@ -254,7 +249,7 @@ process_python_files() {
 	clean_cache
 
 	local str_file
-	DICT_PROCESSED_URLS=()
+	STR_SEEN_URLS=$'\n'
 	INT_URL_ERRORS=0
 
 	print_status "info" "Scanning Python docstrings for URLs ($# path argument(s); none = whole tree)..."
