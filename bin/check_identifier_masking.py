@@ -258,6 +258,32 @@ def _call_span_allowed(list_lines: list[str], cls_call: ast.Call) -> bool:
     return any(_line_allowed(list_lines, int_line) for int_line in range(int_start, int_end + 1))
 
 
+def _docstring_nodes(cls_tree: ast.Module) -> set[int]:
+    """Return the ``id`` of every docstring constant, which is documentation and not a query.
+
+    Parameters
+    ----------
+    cls_tree : ast.Module
+        The parsed module.
+
+    Returns
+    -------
+    set of int
+        ``id()`` of the ``Constant`` node that is the docstring of the module, a class or a
+        function.
+    """
+    set_ids: set[int] = set()
+    for cls_node in ast.walk(cls_tree):
+        if not isinstance(
+            cls_node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+        ):
+            continue
+        cls_first = cls_node.body[0] if cls_node.body else None
+        if isinstance(cls_first, ast.Expr) and isinstance(cls_first.value, ast.Constant):
+            set_ids.add(id(cls_first.value))
+    return set_ids
+
+
 def _string_literal_problems(
     cls_tree: ast.Module, path_file: pathlib.Path, list_lines: list[str]
 ) -> list[str]:
@@ -286,8 +312,11 @@ def _string_literal_problems(
         Human-readable findings; empty when the file complies.
     """
     list_problems: list[str] = []
+    set_docstrings = _docstring_nodes(cls_tree)
     for cls_node in ast.walk(cls_tree):
         if not (isinstance(cls_node, ast.Constant) and isinstance(cls_node.value, str)):
+            continue
+        if id(cls_node) in set_docstrings:
             continue
         str_segment = _source_segment(list_lines, cls_node)
         list_found = _text_problems(str_segment, path_file, cls_node.lineno)

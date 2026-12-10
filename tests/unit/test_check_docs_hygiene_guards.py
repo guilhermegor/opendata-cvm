@@ -319,6 +319,23 @@ def test_identifier_masking_reports_a_literal_once(
 	assert (int_exit, capsys.readouterr().out.count("masked identifier literal")) == (1, 1)
 
 
+def test_identifier_masking_ignores_a_docstring_example(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A docstring showing the recommended call is documentation, not a comparison."""
+	str_source = 'def f():\n\t"""Example: unmask_cnpj(str_cnpj="12.345.678/0001-95")."""\n'
+	assert _masking_exit(tmp_path, str_source, monkeypatch) == 0
+
+
+def test_identifier_masking_reports_an_f_string_once(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""Each part of an f-string must not re-report the whole literal."""
+	str_source = "x = 1\nquery = f\"WHERE cpf = '123.456.789-01' AND y = {x} AND z = {x}\"\n"
+	int_exit = _masking_exit(tmp_path, str_source, monkeypatch)
+	assert (int_exit, capsys.readouterr().out.count("masked identifier literal")) == (1, 1)
+
+
 def test_identifier_masking_honours_the_hatch_on_a_parsed_literal(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

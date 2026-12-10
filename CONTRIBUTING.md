@@ -184,8 +184,8 @@ needs a baseline:
 | Guard | Rule | Escape hatch |
 |---|---|---|
 | `check_docs_code_refs.py` | an absolute `from x import y` in a fenced `python` block of `docs/` or `README.md` resolves against `src/` | `<!-- docs-refs-ok: <reason> -->` above the block |
-| `check_docs_gap.py` | every published `docs/` page is in the `mkdocs.yml` nav, and the nav has at most 8 top-level entries | `exclude_docs` for a page that must not ship |
-| `check_identifier_masking.py` | no masked CPF/CNPJ literal compared directly (it matches zero rows and raises nothing) | `# identifier-mask-ok: <reason>` |
+| `check_docs_gap.py` | every published `docs/` page is in the `mkdocs.yml` nav, the `docs/CLAUDE.md` file index lists every page, and the nav has at most 8 top-level entries | `exclude_docs` for a page that must not ship |
+| `check_identifier_masking.py` | no masked CPF/CNPJ literal compared directly in SQL text, `==`/`!=` or a keyword argument (it matches zero rows and raises nothing); pandas `.eq`, `.isin` and `.loc` are not covered | `# identifier-mask-ok: <reason>` |
 | `check_secrets.sh` | gitleaks finds no secret (staged changes in the hook, full history in CI) | a narrow, reasoned entry in `.gitleaks.toml` |
 | `check_clean_index.sh` | pre-push hook and CI step: the index is empty, because a rejected commit leaves it populated and the push would ship the previous commit | `git push --no-verify` |
 

@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 STR_ROOT="."
+INT_LEAK_EXIT=3
 BOOL_STAGED=0
 
 parse_args() {
@@ -33,11 +34,11 @@ parse_args() {
 
 scan_gitleaks() {
 	if [[ "$BOOL_STAGED" != "1" ]]; then
-		gitleaks git "$STR_ROOT" --no-banner --redact -v
+		gitleaks git "$STR_ROOT" --no-banner --redact -v --exit-code "$INT_LEAK_EXIT"
 	elif [[ "$(gitleaks git --help 2>&1 || true)" == *--staged* ]]; then
-		gitleaks git --staged "$STR_ROOT" --no-banner --redact -v
+		gitleaks git --staged "$STR_ROOT" --no-banner --redact -v --exit-code "$INT_LEAK_EXIT"
 	else
-		gitleaks protect --staged --source "$STR_ROOT" --no-banner --redact -v
+		gitleaks protect --staged --source "$STR_ROOT" --no-banner --redact -v --exit-code "$INT_LEAK_EXIT"
 	fi
 }
 
@@ -49,7 +50,7 @@ run_gitleaks() {
 		print_status "success" "gitleaks: no leaks found"
 		return 0
 	fi
-	if [[ "$int_rc" -eq 1 ]]; then
+	if [[ "$int_rc" -eq "$INT_LEAK_EXIT" ]]; then
 		print_status "error" "gitleaks found a potential secret (see output above). A confirmed false positive gets a narrow, reasoned entry in .gitleaks.toml - never remove [extend] useDefault."
 	else
 		print_status "error" "gitleaks failed to scan (exit $int_rc, see output above) - this is a tool or configuration error, not a leak."

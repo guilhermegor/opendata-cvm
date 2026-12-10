@@ -38,6 +38,15 @@ def _run_in(path_cwd: Path, str_script: str, *list_args: str, dict_env: dict[str
 	).returncode
 
 
+def _output_in(path_cwd: Path, str_script: str, *list_args: str) -> tuple[int, str]:
+	"""Run a ``bin/`` script with the real environment; return its exit code and its output."""
+	list_cmd = [_BASH, str(_BIN / str_script), *list_args]
+	cls_done = subprocess.run(  # noqa: S603 - constant, trusted argv
+		list_cmd, cwd=path_cwd, capture_output=True, text=True, check=False
+	)
+	return cls_done.returncode, cls_done.stdout + cls_done.stderr
+
+
 def _repo(path_dir: Path) -> Path:
 	"""Create an empty git repository and return its path."""
 	subprocess.run([_GIT, "init", "-q"], cwd=path_dir, env=_git_env(), check=True)  # noqa: S603
@@ -59,12 +68,23 @@ def test_clean_index_blocks_a_staged_but_uncommitted_file(tmp_path: Path) -> Non
 
 def test_clean_index_is_a_no_op_outside_a_work_tree(tmp_path: Path) -> None:
 	"""Outside a repository there is no index to inspect."""
-	dict_env = {
-		**_git_env(),
-		"GIT_CEILING_DIRECTORIES": str(tmp_path.parent),
-		"LANG": "pt_BR.UTF-8",
-		"LC_MESSAGES": "pt_BR.UTF-8",
-	}
+	dict_env = {**_git_env(), "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=dict_env) == 0
+
+
+def test_clean_index_reads_the_not_a_repository_message_in_the_c_locale(tmp_path: Path) -> None:
+	"""A git that translates its errors must not turn 'not a repository' into a block."""
+	path_stub = tmp_path / "stub"
+	path_stub.mkdir()
+	path_git = path_stub / "git"
+	path_git.write_text(
+		"#!/bin/sh\n"
+		'if [ "$LC_ALL" = C ]; then echo "fatal: not a git repository" >&2\n'
+		'else echo "fatal: nao e um repositorio git" >&2; fi\n'
+		"exit 128\n"
+	)
+	path_git.chmod(0o755)
+	dict_env = {**_git_env(), "PATH": f"{path_stub}:{os.environ['PATH']}", "LANG": "pt_BR.UTF-8"}
 	assert _run_in(tmp_path, "check_clean_index.sh", dict_env=dict_env) == 0
 
 
@@ -109,3 +129,38 @@ def test_secrets_fails_when_gitleaks_is_required_but_absent(tmp_path: Path) -> N
 def test_secrets_rejects_an_unknown_argument(tmp_path: Path) -> None:
 	"""A typo in a flag must not silently scan nothing."""
 	assert _run_in(tmp_path, "check_secrets.sh", "--bogus", dict_env=dict(os.environ)) == 2
+
+
+_needs_gitleaks = pytest.mark.skipif(
+	shutil.which("gitleaks") is None, reason="gitleaks not installed"
+)
+
+
+def _commit_a_secret(path_repo: Path) -> None:
+	"""Commit a file holding a well-formed AWS access key id, which gitleaks must catch."""
+	str_key = "AKIA" + "IOSFODNN7ABCDEFG"
+	(path_repo / "leak.txt").write_text(f'aws_access_key_id = "{str_key}"\n', "utf-8")
+	list_git = [_GIT, "-c", "user.name=t", "-c", "user.email=t@example.com"]
+	subprocess.run([*list_git, "add", "leak.txt"], cwd=path_repo, env=_git_env(), check=True)  # noqa: S603
+	subprocess.run(  # noqa: S603
+		[*list_git, "commit", "-q", "-m", "x", "--no-verify"],
+		cwd=path_repo,
+		env=_git_env(),
+		check=True,
+	)
+
+
+@_needs_gitleaks
+def test_secrets_reports_a_committed_secret_as_a_leak(tmp_path: Path) -> None:
+	"""Positive control: a planted key must fail the scan and be named a leak."""
+	path_repo = _repo(tmp_path)
+	_commit_a_secret(path_repo)
+	int_rc, str_out = _output_in(path_repo, "check_secrets.sh", "--root", str(path_repo))
+	assert (int_rc, "potential secret" in str_out) == (1, True)
+
+
+@_needs_gitleaks
+def test_secrets_reports_a_tool_error_as_a_failure_not_a_leak(tmp_path: Path) -> None:
+	"""A scan that cannot run must not claim it found a secret."""
+	int_rc, str_out = _output_in(tmp_path, "check_secrets.sh", "--root", str(tmp_path / "missing"))
+	assert (int_rc, "failed to scan" in str_out) == (1, True)
