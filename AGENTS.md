@@ -821,7 +821,7 @@ src/opendata_cvm/
                            #     eventos/recompra_acoes/ — RECOMPRA_ACOES (cia_aberta_recompra_acoes.zip, 3 membros ligados por ID_Programa, SNAPSHOT sem date_ref, série desde 1997; NÃO segue o DOC: nome invertido, CamelCase, 2 membros sem data; quantidades sem coluna de CNPJ — vazio MEDIDO). Com ele o root cia_aberta/ fica COMPLETO
     _internal/             # PRIVATE — ships in the wheel, but not a public API
         utils/             # vendored helpers (dtypes, tabular_reader, retry, http_downloader,
-                           #   text, zip_extractor, br_identifiers, typing/)
+                           #   zip_extractor, br_identifiers, typing/)
         config/            # private structural declarations (shapes + interfaces, not machinery)
             contracts/     # FileContract declarations (one per input source)
             ports/         # private behavioural ABCs (IngestionReader)
@@ -921,8 +921,8 @@ placebo.
 - **No `.env`** — a distributable library has no runtime env to seed (unlike the service
   tiers), so none is shipped.
 - **Logging via dependency injection** — never hard-import a logging backend in a helper;
-  inject a logger (stdlib default), as `_internal/utils/retry.py`'s `LogEmitter` shows. The
-  in-repo `logs.py` helper is **opt-in** at scaffold time; see `_internal/utils/CLAUDE.md`.
+  inject a logger (stdlib default), as `_internal/utils/retry/log_emitter.py`'s `LogEmitter`
+  shows; see `_internal/utils/CLAUDE.md`.
 - **Every imported package is a direct dependency.** If a module `import`s a package, declare
   it in `pyproject.toml` — even when it is already installed transitively via another dep. A
   transitive presence is an accident of another package's tree and breaks silently the day that
@@ -938,7 +938,7 @@ placebo.
   - **Dunders** (`__x__`) — the `TypeChecker` metaclass leaves them untouched, so the hook
     skips them too; single-underscore private names are **not** exempt.
   - Metaclasses are **inherited**, so only a hierarchy root declares it — a subclass of a
-    checker-metaclass class (e.g. `LogsEmitter(LogEmitter)`) is already checked.
+    checker-metaclass class (e.g. a `LogEmitter` subclass) is already checked.
 
   The `check-typing` pre-commit hook (`bin/check_typing.py`) enforces this across all of `src/`.
 - **A new reader's contract is grounded in the real published header, cross-checked against
