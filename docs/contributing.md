@@ -2,7 +2,7 @@
 
 Tudo o que você precisa para desenvolver, testar e lançar esta biblioteca.
 
-> **Veja também:** [Uso](usage.md) · [Referência da API](api/reference.md) · o `CONTRIBUTING.md` na raiz do
+> **Veja também:** [Uso](usage.md) · [Referência da API](api/index.md) · o `CONTRIBUTING.md` na raiz do
 > repositório contém a política autoritativa de branch/PR e de mensagem de commit.
 
 ---
@@ -59,7 +59,7 @@ cai na versão mais nova.
 
 **Como adicionar uma página:** crie o `.md` em `docs/` e registre-o no `nav:` do `mkdocs.yml` no
 mesmo commit. A referência da API é um **diretório** (`docs/api/`): a entrada de um novo leitor ou
-serializador vai em `docs/api/reference.md`, nunca em um `docs/api.md`. As páginas obrigatórias
+serializador vai na página do seu portal root em `docs/api/` (veja `docs/api/index.md`), nunca em um `docs/api.md`. As páginas obrigatórias
 estão em `docs/.docs-skeleton.yaml` e são verificadas por `bin/check_docs_sections.py`.
 
 **Como cada peça se encaixa:**
@@ -194,7 +194,7 @@ escrito. Por isso a classificação é por **caminho**:
 | `ci` | `.github/**`, `bin/**`, `Makefile`, `tasks.sh`, configs de lint | ✅ |
 | `deps` | `poetry.lock`, `pyproject.toml` | ✅ (os testes são o gate) |
 | `tests` | `tests/**` | ❌ — definem o que "passar" significa |
-| `src` | `src/filings_cvm/**` | ❌ **nunca**, em nenhum tamanho |
+| `src` | `src/opendata_cvm/**` | ❌ **nunca**, em nenhum tamanho |
 | `other` | qualquer outro | ❌ (desconhecido = inseguro) |
 
 Numa classe auto-fundível, o auto-merge é **opt-out**: a classificação **é** o consentimento, então
