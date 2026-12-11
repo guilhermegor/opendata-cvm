@@ -53,7 +53,7 @@ renomeações (#407 a #410) terminarem.
 
 ```bash
 poetry run python bin/check_type_prefix.py [ARQUIVO ...]  # exit 1 se houver achado de nome
-poetry run python bin/check_type_prefix.py --report       # contagem por área, nunca falha
+poetry run python bin/check_type_prefix.py --report       # contagem por área, sai 0 mesmo com achados
 poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação (medição)
 ```
 
@@ -64,9 +64,15 @@ que não pôde ser lido ou analisado (inclusive um argumento inexistente ou um d
 não tratada sairia com `1`, o código dos achados). A entrada quebrada vence: se houver achados de nome **e**
 um arquivo ilegível, os achados são impressos e o código ainda é `4`.
 
-Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de função definida
-diretamente no corpo de uma classe (`for cls in ...` e `self = ...` são reportados), fixtures do pytest e de plugins instalados pedidas por
-funções `test_*`/`@fixture` em `tests/`, parâmetros de funções de hook `pytest_*` num `conftest.py` em `tests/`,
+`--report` e `--mismatches` são medições: imprimem as entradas puladas em stderr mas saem
+com `0` por elas e pelos achados, enquanto opção desconhecida (`2`), tabela ilegível (`3`) e
+falha interna (`5`) continuam falhando. Um relatório incompleto se lê pelas linhas
+`skipped`, não pelo código de saída.
+
+Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de método de instância ou de classe definido
+diretamente no corpo de uma classe (num `@staticmethod` o Python não injeta nada, então é
+reportado, assim como `for cls in ...` e `self = ...`), fixtures do pytest e de plugins instalados pedidas, **sem valor padrão**, por
+funções `test_*`/`@fixture` em `tests/` (`tmp_path=None` é reportado: o pytest não injeta), parâmetros de funções de hook `pytest_*` num `conftest.py` em `tests/`,
 `model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe (vale o escopo
 mais próximo: uma classe dentro de função continua sendo classe), `collect_ignore`/`collect_ignore_glob` só em escopo de módulo (o pytest só os lê ali), nomes que declaram um tipo (`X: TypeAlias = ...`, `type X = ...` e chamadas ao `TypeVar`/
 `ParamSpec`/`TypeVarTuple`/`NewType` importados do `typing`, valendo o que o nome significa na linha da chamada, não no fim do arquivo), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os

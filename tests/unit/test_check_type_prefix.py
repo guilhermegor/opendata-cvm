@@ -1212,13 +1212,17 @@ def test_function_body_sees_the_end_state_factory(tmp_path: Path) -> None:
 	assert _names(tmp_path, str_src) == []
 
 
+def _assign_targets(list_nodes: list) -> list:
+	"""Name the target of every plain assignment among the nodes, in the order given."""
+	return [cls_node.targets[0].id for cls_node in list_nodes if isinstance(cls_node, ast.Assign)]
+
+
 def test_module_statements_lists_handler_and_case_bodies_once() -> None:
 	"""A statement under ``except`` or ``case`` is visited exactly once."""
 	cls_tree = ast.parse(
 		"try:\n\tpass\nexcept ValueError:\n\tx = 1\nmatch 1:\n\tcase 1:\n\t\ty = 2\n"
 	)
-	list_nodes = cls_ctp.module_statements(cls_tree)
-	assert len(list_nodes) == len({id(cls_node) for cls_node in list_nodes})
+	assert _assign_targets(cls_ctp.module_statements(cls_tree)) == ["x", "y"]
 
 
 def test_caches_are_empty_after_file_findings(tmp_path: Path) -> None:
@@ -1391,3 +1395,49 @@ def test_findings_print_on_a_non_utf8_stdout(
 	path_file.write_text("\u00e9 = 1\n", encoding="utf-8")
 	monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
 	assert cls_ctp.main([str(path_file)]) == 1
+
+
+def test_class_name_binding_waits_for_the_end_of_its_own_body(tmp_path: Path) -> None:
+	"""``class Outer`` rebinds the name after its body: ``Inner(Outer)`` still sees the import."""
+	str_src = (
+		"from json import JSONEncoder as Outer\n"
+		"class Outer:\n\tclass Inner(Outer):\n\t\tdef default(self, o):\n\t\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_completed_class_definition_still_shadows_an_import(tmp_path: Path) -> None:
+	"""Negative control: a class that has finished rebinds the name for later classes."""
+	str_src = (
+		"from json import JSONEncoder as Outer\nclass Outer:\n\tpass\n"
+		"class E(Outer):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert _names(tmp_path, str_src) == ["o"]
+
+
+def test_annotation_key_unwraps_a_very_deep_subscript() -> None:
+	"""Thousands of nested ``[...]`` reduce to the base name without recursion."""
+	cls_deep = functools.reduce(
+		lambda cls_inner, _: ast.Subscript(cls_inner, ast.Name("str")),
+		range(3000),
+		ast.Name("list"),
+	)
+	assert cls_ctp.annotation_key(cls_deep) == "list"
+
+
+def test_missing_python_file_argument_is_a_scan_error(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A mistyped ``srcc.py`` is neither silently dropped by the scope filter nor a pass."""
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	assert cls_ctp.main([str(tmp_path / "srcc.py")]) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_existing_out_of_scope_python_file_is_still_skipped(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""Control: a real ``.py`` outside the scan directories stays skipped, as documented."""
+	path_file = tmp_path / "conftest.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	assert cls_ctp.main([str(path_file)]) == 0

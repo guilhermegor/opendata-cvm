@@ -47,7 +47,7 @@ library types in ``DICT_ANNOTATION_PREFIX``.
 Usage::
 
     python bin/check_type_prefix.py [FILE | DIR ...]   # exit 1 on a naming finding
-    python bin/check_type_prefix.py --report     # per-area counts, never fails
+    python bin/check_type_prefix.py --report     # per-area counts, exit 0 on findings
     python bin/check_type_prefix.py --mismatches # prefix-vs-annotation disagreements
 
 Exit codes: 0 clean, 1 naming findings in a readable scan, 2 unknown option, 3 prefix table
@@ -55,6 +55,11 @@ unreadable, 4 a file or directory could not be read or parsed (or an argument na
 path or a directory outside the scan directories), 5 the script itself crashed. Broken input
 wins over naming findings: when both occur the findings are printed and the exit code is still
 4, so a scan that could not look at everything never reads as a plain finding.
+
+``--report`` and ``--mismatches`` are measurements: they print skipped inputs to stderr but
+exit 0 for them and for findings, while an unknown option (2), an unreadable table (3) or a
+crash (5) still fail them. Read an incomplete report from its ``skipped`` lines, not from the
+exit code.
 """
 
 import ast
@@ -546,6 +551,31 @@ def ordered_bindings(cls_scope: ast.AST) -> list:
 	return DICT_SCOPE_CACHE[id(cls_scope)]
 
 
+def own_class_bindings(cls_class: ast.ClassDef, dict_parents: dict) -> tuple:
+	"""Name the ``(line, name)`` bindings of the class statements whose bodies enclose a class.
+
+	Parameters
+	----------
+	cls_class : ast.ClassDef
+		The class whose bases are resolved.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	tuple of tuple
+		A class name binds only after its body has run, so inside the body it still means
+		whatever it meant before (``class Outer: class Inner(Outer)`` sees an earlier import).
+	"""
+	list_found = []
+	cls_node = dict_parents.get(cls_class)
+	while cls_node is not None:
+		if isinstance(cls_node, ast.ClassDef):
+			list_found.append((cls_node.lineno, cls_node.name))
+		cls_node = dict_parents.get(cls_node)
+	return tuple(list_found)
+
+
 def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 	"""Map each imported alias visible where a class statement runs to its origin.
 
@@ -575,11 +605,14 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 		):
 			list_scopes.append(cls_node)
 		cls_node = dict_parents.get(cls_node)
+	tuple_own = own_class_bindings(cls_class, dict_parents)
 	dict_map = {}
 	for cls_scope in reversed(list_scopes):
 		for int_line, str_name, tuple_origin, _ in ordered_bindings(cls_scope):
 			if int_line >= cls_class.lineno:
 				break
+			if (int_line, str_name) in tuple_own:
+				continue
 			if tuple_origin is None:
 				dict_map.pop(str_name, None)
 			else:
@@ -855,8 +888,8 @@ def annotation_key(cls_annotation: ast.expr | None) -> str:
 			- {"", "None"}
 		)
 		return tuple_keys[0] if len(tuple_keys) == 1 else ""
-	if isinstance(cls_annotation, ast.Subscript):
-		return annotation_key(cls_annotation.value)
+	while isinstance(cls_annotation, ast.Subscript):
+		cls_annotation = cls_annotation.value
 	if isinstance(cls_annotation, ast.Attribute):
 		return cls_annotation.attr
 	if isinstance(cls_annotation, ast.Name):
@@ -1705,10 +1738,10 @@ def explicit_files(list_argv: list, list_errors: list) -> list:
 		path_arg = pathlib.Path(str_arg).resolve()
 		if path_arg.is_dir():
 			list_given.extend(expand_directory(path_arg, list_errors))
-		elif str_arg.endswith(".py"):
-			list_given.append(path_arg)
 		elif not path_arg.exists():
 			list_errors.append(OSError(2, "no such file or directory", str_arg))
+		elif str_arg.endswith(".py"):
+			list_given.append(path_arg)
 	return [path_file for path_file in list_given if in_scan_dirs(path_file)]
 
 
