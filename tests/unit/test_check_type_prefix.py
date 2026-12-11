@@ -1441,3 +1441,31 @@ def test_existing_out_of_scope_python_file_is_still_skipped(
 	path_file.write_text("x = 1\n", encoding="utf-8")
 	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
 	assert cls_ctp.main([str(path_file)]) == 0
+
+
+def test_ambiguous_factory_binding_denies_the_function_body_exemption(tmp_path: Path) -> None:
+	"""An earlier local ``def`` of the name makes the later typing import ambiguous."""
+	str_src = (
+		"def fn_factory(str_x):\n\treturn str_x\n"
+		"def fn_build():\n\tvalue = fn_factory('value')\n\treturn value\n"
+		"from typing import TypeVar as fn_factory\n"
+	)
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_unambiguous_typing_import_keeps_the_function_body_exemption(tmp_path: Path) -> None:
+	"""Negative control: with only the typing binding, the call in a function is a declaration."""
+	str_src = (
+		"from typing import TypeVar as fn_factory\n"
+		"def fn_build():\n\tvalue = fn_factory('value')\n\treturn value\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_repeated_typing_import_of_the_same_name_is_unambiguous(tmp_path: Path) -> None:
+	"""Control: importing the same typing factory twice is not a second meaning."""
+	str_src = (
+		"from typing import TypeVar\nfrom typing import TypeVar\n"
+		"def fn_build():\n\tvalue = TypeVar('value')\n\treturn value\n"
+	)
+	assert _names(tmp_path, str_src) == []

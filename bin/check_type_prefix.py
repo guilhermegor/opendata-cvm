@@ -1190,18 +1190,28 @@ def typing_factory_states(cls_tree: ast.Module) -> tuple:
 		``(dict_states, tuple_end)``: ``dict_states`` maps each ``module_statements`` node to the
 		``(factory aliases, TypeAlias aliases, typing module aliases)`` in effect when it runs,
 		and ``tuple_end``
-		is the state after the last statement, which a function body sees when it is called.
+		is the state a function body sees when it is called: the state after the last statement,
+		minus every name that also had a non-typing binding anywhere at module scope, so an
+		ambiguous name is never granted the exemption (only an unambiguous typing import is).
 	"""
 	dict_states = {}
 	list_state = [[], [], []]
+	list_ambiguous = []
 	for cls_node in module_statements(cls_tree):
 		dict_states[cls_node] = tuple(map(tuple, list_state))
 		list_bound = statement_bindings(cls_node)
+		list_new = typing_import_names(cls_node)
+		list_typing = [str_name for list_names in list_new for str_name in list_names]
+		list_ambiguous.extend(str_name for str_name in list_bound if str_name not in list_typing)
 		list_state = [
-			[str_name for str_name in list_names if str_name not in list_bound] + list_new
-			for list_names, list_new in zip(list_state, typing_import_names(cls_node), strict=True)
+			[str_name for str_name in list_names if str_name not in list_bound] + list_added
+			for list_names, list_added in zip(list_state, list_new, strict=True)
 		]
-	return dict_states, tuple(map(tuple, list_state))
+	tuple_end = tuple(
+		tuple(str_name for str_name in list_names if str_name not in list_ambiguous)
+		for list_names in list_state
+	)
+	return dict_states, tuple_end
 
 
 def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> tuple:
