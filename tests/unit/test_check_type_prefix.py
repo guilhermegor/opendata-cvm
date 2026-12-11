@@ -8,6 +8,7 @@ source with the exemption withdrawn is reported.
 import ast
 import functools
 import importlib.util
+import io
 from pathlib import Path
 import sys
 import tokenize
@@ -501,16 +502,12 @@ def test_registry_is_cached() -> None:
 
 def test_plain_dotted_import_maps_to_its_top_level_package() -> None:
 	"""``import a.b`` binds ``a``, so ``a.Base`` must resolve against ``a``, not ``a.b``."""
-	import ast
-
 	list_bindings = cls_ctp.scope_bindings(ast.parse("import os.path\n"))
 	assert {tuple_item[1]: tuple_item[2] for tuple_item in list_bindings}["os"] == ("os", "")
 
 
 def test_aliased_dotted_import_keeps_the_full_module() -> None:
 	"""Control: ``import a.b as x`` binds ``x`` to ``a.b``."""
-	import ast
-
 	list_bindings = cls_ctp.scope_bindings(ast.parse("import os.path as p\n"))
 	assert {tuple_item[1]: tuple_item[2] for tuple_item in list_bindings}["p"] == ("os.path", "")
 
@@ -1143,10 +1140,10 @@ def test_mismatches_survive_a_recursion_error(
 def test_report_mode_prints_the_directories_it_could_not_read(
 	monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
-	"""``--report`` stays exit 0 but names an unreadable directory instead of hiding it."""
+	"""``--report`` stays exit 0 but names an unreadable directory on stderr, like the registry."""
 	monkeypatch.setattr(cls_ctp, "python_files", _files_with_error)
 	cls_ctp.main(["--report"])
-	assert "locked: cannot read the directory" in capsys.readouterr().out
+	assert "locked: cannot read the directory" in capsys.readouterr().err
 
 
 _STR_FACTORY_IMPORT = "from typing import TypeVar\n"
@@ -1339,3 +1336,58 @@ def test_mismatches_note_the_file_they_skipped(
 	path_file.write_text("def (:\n", encoding="utf-8")
 	cls_ctp.mismatch_findings(path_file, _prefixes())
 	assert "skipped" in capsys.readouterr().err
+
+
+def test_repository_root_argument_is_a_scan_error_not_a_crash(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""``.`` is the repo root, which is not one of the scan directories: exit 4, never exit 5."""
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	assert cls_ctp.main([str(tmp_path)]) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_area_of_the_repository_root_does_not_raise() -> None:
+	"""``show`` returns ``.`` for the root, whose path has no components."""
+	assert cls_ctp.area_of(cls_ctp.PATH_ROOT) == "."
+
+
+def test_missing_argument_is_a_scan_error(tmp_path: Path) -> None:
+	"""A mistyped ``srcc/`` names nothing, so it must not read as ``OK (0 file(s) checked)``."""
+	assert cls_ctp.main([str(tmp_path / "srcc")]) == cls_ctp.INT_INPUT_UNREADABLE
+
+
+def test_existing_non_python_file_is_still_skipped(tmp_path: Path) -> None:
+	"""Control: a real file that is not ``.py`` (pre-commit may pass one) is not an error."""
+	path_file = tmp_path / "notes.txt"
+	path_file.write_text("x\n", encoding="utf-8")
+	assert cls_ctp.main([str(path_file)]) == 0
+
+
+def test_type_var_annotation_is_not_a_type_alias(tmp_path: Path) -> None:
+	"""``x: TypeVar = load()`` annotates a value; only ``TypeAlias`` declares an alias."""
+	str_src = "from typing import TypeVar\ndata: TypeVar = load()\n"
+	assert _names(tmp_path, str_src) == ["data"]
+
+
+def test_type_alias_call_is_not_a_factory(tmp_path: Path) -> None:
+	"""``X = TypeAlias(...)`` is a call on a name that is not a type factory."""
+	assert _names(tmp_path, "from typing import TypeAlias\nvalue = TypeAlias('a')\n") == ["value"]
+
+
+def test_same_line_rebinding_is_ordered_by_column(tmp_path: Path) -> None:
+	"""``import ... as B; B = None`` rebinds on one line: the later column wins."""
+	str_src = (
+		"from json import JSONEncoder as B; B = None\n"
+		"class E(B):\n\tdef default(self, o):\n\t\treturn 1\n"
+	)
+	assert "o" in _names(tmp_path, str_src)
+
+
+def test_findings_print_on_a_non_utf8_stdout(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A non-ASCII name on an ASCII stdout is a finding (exit 1), not an internal error."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("\u00e9 = 1\n", encoding="utf-8")
+	monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
+	assert cls_ctp.main([str(path_file)]) == 1

@@ -59,7 +59,7 @@ poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação
 
 Códigos de saída: `0` limpo, `1` achados de nome numa varredura legível, `2` opção
 desconhecida, `3` tabela de prefixos ilegível (também com `--report`), `4` arquivo ou diretório
-que não pôde ser lido ou analisado (inclusive um diretório passado como argumento fora de
+que não pôde ser lido ou analisado (inclusive um argumento inexistente ou um diretório, como a raiz `.`, fora de
 `src/`, `tests/` e `bin/`, que não verificaria nada), `5` falha interna do script (uma exceção
 não tratada sairia com `1`, o código dos achados). A entrada quebrada vence: se houver achados de nome **e**
 um arquivo ilegível, os achados são impressos e o código ainda é `4`.

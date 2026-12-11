@@ -51,9 +51,10 @@ Usage::
     python bin/check_type_prefix.py --mismatches # prefix-vs-annotation disagreements
 
 Exit codes: 0 clean, 1 naming findings in a readable scan, 2 unknown option, 3 prefix table
-unreadable, 4 a file or directory could not be read or parsed. Broken input wins over naming
-findings: when both occur the findings are printed and the exit code is still 4, so a scan that
-could not look at everything never reads as a plain finding.
+unreadable, 4 a file or directory could not be read or parsed (or an argument names a missing
+path or a directory outside the scan directories), 5 the script itself crashed. Broken input
+wins over naming findings: when both occur the findings are printed and the exit code is still
+4, so a scan that could not look at everything never reads as a plain finding.
 """
 
 import ast
@@ -97,7 +98,7 @@ TUPLE_FRAMEWORK_NAMES = (
 TUPLE_MODULE_ONLY_NAMES = ("collect_ignore", "collect_ignore_glob")
 TUPLE_TYPE_FACTORIES = ("TypeVar", "ParamSpec", "TypeVarTuple", "NewType")
 TUPLE_TYPING_MODULES = ("typing", "typing_extensions")
-TUPLE_TYPE_DECLARERS = (*TUPLE_TYPE_FACTORIES, "TypeAlias")
+STR_TYPE_ALIAS = "TypeAlias"
 INT_INTERNAL_ERROR = 5
 FN_WALK = os.walk
 FN_PARSE = ast.parse
@@ -493,7 +494,7 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 	cls_arguments = getattr(cls_scope, "args", None)
 	if isinstance(cls_arguments, ast.arguments):
 		list_bindings.extend(
-			(cls_scope.lineno, cls_arg.arg, None)
+			(cls_scope.lineno, cls_arg.arg, None, 0)
 			for cls_arg in (
 				*cls_arguments.posonlyargs,
 				*cls_arguments.args,
@@ -504,20 +505,22 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 	list_stack = list(ast.iter_child_nodes(cls_scope))
 	while list_stack:
 		cls_node = list_stack.pop()
-		list_bindings.extend(import_bindings(cls_node))
+		list_bindings.extend(
+			(*tuple_item, cls_node.col_offset)
+			for tuple_item in (*import_bindings(cls_node), *match_bindings(cls_node))
+		)
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
-			list_bindings.append((cls_node.lineno, cls_node.id, None))
-		list_bindings.extend(match_bindings(cls_node))
+			list_bindings.append((cls_node.lineno, cls_node.id, None, cls_node.col_offset))
 		if isinstance(cls_node, TUPLE_COMPREHENSIONS):
 			list_bindings.extend(
-				(cls_walrus.lineno, cls_walrus.target.id, None)
+				(cls_walrus.lineno, cls_walrus.target.id, None, cls_walrus.col_offset)
 				for cls_walrus in ast.walk(cls_node)
 				if isinstance(cls_walrus, ast.NamedExpr)
 			)
 			continue
 		if isinstance(cls_node, TUPLE_SCOPE_NODES):
 			if not isinstance(cls_node, ast.Lambda):
-				list_bindings.append((cls_node.lineno, cls_node.name, None))
+				list_bindings.append((cls_node.lineno, cls_node.name, None, cls_node.col_offset))
 			continue
 		list_stack.extend(ast.iter_child_nodes(cls_node))
 	return list_bindings
@@ -538,7 +541,7 @@ def ordered_bindings(cls_scope: ast.AST) -> list:
 	"""
 	if id(cls_scope) not in DICT_SCOPE_CACHE:
 		DICT_SCOPE_CACHE[id(cls_scope)] = sorted(
-			scope_bindings(cls_scope), key=lambda tuple_item: tuple_item[0]
+			scope_bindings(cls_scope), key=lambda tuple_item: (tuple_item[0], tuple_item[3])
 		)
 	return DICT_SCOPE_CACHE[id(cls_scope)]
 
@@ -574,7 +577,7 @@ def class_imports(cls_class: ast.ClassDef, dict_parents: dict) -> dict:
 		cls_node = dict_parents.get(cls_node)
 	dict_map = {}
 	for cls_scope in reversed(list_scopes):
-		for int_line, str_name, tuple_origin in ordered_bindings(cls_scope):
+		for int_line, str_name, tuple_origin, _ in ordered_bindings(cls_scope):
 			if int_line >= cls_class.lineno:
 				break
 			if tuple_origin is None:
@@ -1106,25 +1109,38 @@ def typing_import_names(cls_node: ast.AST) -> tuple:
 	Returns
 	-------
 	tuple
-		``(factory and TypeAlias aliases, typing module aliases)``; both empty for any other node.
+		``(factory aliases, TypeAlias aliases, typing module aliases)``; all empty for any
+		other node.
 	"""
 	if (
 		isinstance(cls_node, ast.ImportFrom)
 		and cls_node.level == 0
 		and cls_node.module in TUPLE_TYPING_MODULES
 	):
-		return [
-			cls_alias.asname or cls_alias.name
-			for cls_alias in cls_node.names
-			if cls_alias.name in TUPLE_TYPE_DECLARERS
-		], []
+		return (
+			[
+				cls_alias.asname or cls_alias.name
+				for cls_alias in cls_node.names
+				if cls_alias.name in TUPLE_TYPE_FACTORIES
+			],
+			[
+				cls_alias.asname or cls_alias.name
+				for cls_alias in cls_node.names
+				if cls_alias.name == STR_TYPE_ALIAS
+			],
+			[],
+		)
 	if isinstance(cls_node, ast.Import):
-		return [], [
-			cls_alias.asname or cls_alias.name
-			for cls_alias in cls_node.names
-			if cls_alias.name in TUPLE_TYPING_MODULES
-		]
-	return [], []
+		return (
+			[],
+			[],
+			[
+				cls_alias.asname or cls_alias.name
+				for cls_alias in cls_node.names
+				if cls_alias.name in TUPLE_TYPING_MODULES
+			],
+		)
+	return [], [], []
 
 
 def typing_factory_states(cls_tree: ast.Module) -> tuple:
@@ -1139,23 +1155,20 @@ def typing_factory_states(cls_tree: ast.Module) -> tuple:
 	-------
 	tuple
 		``(dict_states, tuple_end)``: ``dict_states`` maps each ``module_statements`` node to the
-		``(factory aliases, typing module aliases)`` in effect when it runs, and ``tuple_end``
+		``(factory aliases, TypeAlias aliases, typing module aliases)`` in effect when it runs,
+		and ``tuple_end``
 		is the state after the last statement, which a function body sees when it is called.
 	"""
 	dict_states = {}
-	list_aliases = []
-	list_typing_modules = []
+	list_state = [[], [], []]
 	for cls_node in module_statements(cls_tree):
-		dict_states[cls_node] = (tuple(list_aliases), tuple(list_typing_modules))
+		dict_states[cls_node] = tuple(map(tuple, list_state))
 		list_bound = statement_bindings(cls_node)
-		list_aliases = [str_name for str_name in list_aliases if str_name not in list_bound]
-		list_typing_modules = [
-			str_name for str_name in list_typing_modules if str_name not in list_bound
+		list_state = [
+			[str_name for str_name in list_names if str_name not in list_bound] + list_new
+			for list_names, list_new in zip(list_state, typing_import_names(cls_node), strict=True)
 		]
-		list_new_aliases, list_new_modules = typing_import_names(cls_node)
-		list_aliases.extend(list_new_aliases)
-		list_typing_modules.extend(list_new_modules)
-	return dict_states, (tuple(list_aliases), tuple(list_typing_modules))
+	return dict_states, tuple(map(tuple, list_state))
 
 
 def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> tuple:
@@ -1205,9 +1218,9 @@ def is_type_alias_annotation(cls_annotation: ast.expr, tuple_factories: tuple) -
 		``typing.TypeAlias``. Never true by spelling alone: a function-local
 		``data: TypeAlias = load()`` runs without any import, so it stays a value.
 	"""
-	list_aliases, list_typing_modules = tuple_factories
+	_, list_type_aliases, list_typing_modules = tuple_factories
 	if isinstance(cls_annotation, ast.Name):
-		return cls_annotation.id in list_aliases
+		return cls_annotation.id in list_type_aliases
 	return (
 		isinstance(cls_annotation, ast.Attribute)
 		and cls_annotation.attr == "TypeAlias"
@@ -1243,7 +1256,7 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories:
 	if not (isinstance(cls_parent, ast.Assign) and isinstance(cls_parent.value, ast.Call)):
 		return False
 	cls_func = cls_parent.value.func
-	list_aliases, list_typing_modules = tuple_factories
+	list_aliases, _, list_typing_modules = tuple_factories
 	if isinstance(cls_func, ast.Name):
 		return cls_func.id in list_aliases
 	return (
@@ -1694,6 +1707,8 @@ def explicit_files(list_argv: list, list_errors: list) -> list:
 			list_given.extend(expand_directory(path_arg, list_errors))
 		elif str_arg.endswith(".py"):
 			list_given.append(path_arg)
+		elif not path_arg.exists():
+			list_errors.append(OSError(2, "no such file or directory", str_arg))
 	return [path_file for path_file in list_given if in_scan_dirs(path_file)]
 
 
@@ -1714,7 +1729,7 @@ def in_scan_dirs(path_file: pathlib.Path) -> bool:
 	str_shown = show(path_file)
 	if str_shown == str(path_file):
 		return True
-	return pathlib.Path(str_shown).parts[0] in TUPLE_SCAN_DIRS
+	return pathlib.Path(str_shown).parts[:1] in [(str_dir,) for str_dir in TUPLE_SCAN_DIRS]
 
 
 def area_of(path_file: pathlib.Path) -> str:
@@ -1731,7 +1746,7 @@ def area_of(path_file: pathlib.Path) -> str:
 		``src/<package>/ingestion/<root>``, ``src/<package>/<section>``, ``tests/<kind>`` or
 		``bin``; ``<package>`` is whatever the file's repository ships under ``src/``.
 	"""
-	tuple_parts = pathlib.Path(show(path_file)).parts
+	tuple_parts = (*pathlib.Path(show(path_file)).parts, ".")
 	if tuple_parts[0] == "src" and tuple_parts[2:3] == ("ingestion",) and len(tuple_parts) > 4:
 		return "/".join(tuple_parts[:4])
 	if tuple_parts[0] == "src":
@@ -1845,7 +1860,10 @@ def report_scan_errors(list_errors: list) -> int:
 		How many directories were unreadable.
 	"""
 	for cls_error in list_errors:
-		print(f"{cls_error.filename}: cannot read the directory ({cls_error.strerror})")
+		print(
+			f"{cls_error.filename}: cannot read the directory ({cls_error.strerror})",
+			file=sys.stderr,
+		)
 	return len(list_errors)
 
 
@@ -1894,6 +1912,16 @@ def run_gate(
 	return 0
 
 
+def soften_stdout() -> None:
+	"""Make findings printable on a non-UTF-8 stdout instead of crashing on a non-ASCII name.
+
+	Identifiers may be non-ASCII; a ``UnicodeEncodeError`` while printing a finding would
+	otherwise surface as an internal error and hide the finding.
+	"""
+	if hasattr(sys.stdout, "reconfigure"):
+		sys.stdout.reconfigure(errors="backslashreplace")
+
+
 def main(list_argv: list) -> int:
 	"""Run the gate, the report or the mismatch measurement, never exiting 1 by accident.
 
@@ -1910,6 +1938,7 @@ def main(list_argv: list) -> int:
 		broken input never looks like a finding), 5 when the script itself crashes (an uncaught
 		exception would otherwise exit 1, the findings code), otherwise 0.
 	"""
+	soften_stdout()
 	try:
 		return run_main(list_argv)
 	except Exception as cls_exc:  # noqa: BLE001
