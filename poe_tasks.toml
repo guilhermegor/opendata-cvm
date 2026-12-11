@@ -4,7 +4,7 @@ default_item_type = "ref"
 help = "Bootstrap everything: .env, venv, pre-commit hooks, GitHub Pages/rules/security (run 'bash bin/venv.sh' once first so poe exists)"
 
 [tool.poe.tasks.ensure_env]
-shell = "bash bin/ensure_env.sh || true"
+cmd = "bash bin/ensure_env.sh"
 help = "Seed .env from .env.example (no-op when .env already exists)"
 
 [tool.poe.tasks.venv]

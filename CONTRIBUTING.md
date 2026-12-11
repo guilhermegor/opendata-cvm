@@ -118,11 +118,10 @@ As mensagens de commit são escritas em inglês, porque fazem parte do registro 
    - Mantenha a estrutura padrão de arquivos:
      - Implementação: `src/<nome_da_feature>.py`
      - Testes: `tests/test_<nome_da_feature>.py`
-   - Rode a validação completa com: `poe test_feat <nome_da_feature>`
-        - Esse comando executa:
-            - **Ruff**: lint, formatação e sinalização de recursos obsoletos do Python
-            - **Codespell**: verificação ortográfica em comentários e docstrings
-            - **Testes automatizados**: todos os casos de teste que seguem os padrões do projeto
+   - Rode os testes unitários da feature com: `poe test_feat <nome_da_feature>` (apenas `pytest -k`)
+   - Rode a verificação de lint separadamente com: `poe lint`
+        - **Ruff**: lint, formatação e sinalização de recursos obsoletos do Python
+        - **Codespell**: verificação ortográfica em comentários e docstrings
    - Garanta 100% de cobertura de testes nos componentes críticos
    - Rode os testes localmente antes de enviar as mudanças
 

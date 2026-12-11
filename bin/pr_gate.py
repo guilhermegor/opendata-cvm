@@ -82,7 +82,7 @@ _RISK_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 			"bin/",
 			"Makefile",
 			"tasks.sh",
-			"poe_tasks",
+			"poe_tasks.",
 			".pre-commit-config.yaml",
 			".coveragerc",
 			".codespellrc",

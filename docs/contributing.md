@@ -14,7 +14,7 @@ lista todas). Na primeira vez, rode `bash bin/venv.sh` para criar o virtualenv; 
 ou apenas `poe <tarefa>` com a `.venv` ativa.
 
 ```bash
-poe init        # cria o virtualenv do Poetry + instala deps + instala hooks de pre-commit
+bash bin/poe_exec.sh init   # cria o virtualenv do Poetry + instala deps + instala hooks de pre-commit
 ```
 
 `init` compõe `venv` (cria o virtualenv do Poetry e instala **todas** as dependências, inclusive

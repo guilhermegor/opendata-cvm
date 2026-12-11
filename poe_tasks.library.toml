@@ -1,5 +1,6 @@
 [tool.poe.tasks.install_dist_locally]
 shell = """
+set -e
 rm -rf dist/* build/ ./*.egg-info/
 python -m build
 bash bin/poetry_exec.sh install

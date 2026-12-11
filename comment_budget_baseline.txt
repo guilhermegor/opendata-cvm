@@ -44,7 +44,7 @@ base 46abf1e586d3c07116ef5a150b670ef40a977e9b
 2 bin/sweep_stale_branches.py
 5 bin/test_urls_docstrings.sh
 20 mkdocs.yml
-18 pyproject.toml
+16 pyproject.toml
 55 ruff.toml
 1 src/opendata_cvm/_internal/config/contracts/ato_declr.py
 2 src/opendata_cvm/_internal/config/contracts/balancete_fi.py

@@ -31,7 +31,7 @@ resolve_poe() {
 		return 0
 	fi
 
-	if bash "$SCRIPT_DIR/poetry_exec.sh" poe --help >/dev/null 2>&1; then
+	if resolve_poetry && bash "$SCRIPT_DIR/poetry_exec.sh" poe --help >/dev/null 2>&1; then
 		POE_CMD=(bash "$SCRIPT_DIR/poetry_exec.sh" poe)
 		print_status "debug" "Poe resolved: poetry poe (Poetry plugin)"
 		return 0

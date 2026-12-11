@@ -40,6 +40,12 @@ main() {
 	print_status info "numeric dtype policy"
 	"${list_poetry[@]}" run python bin/check_dtypes.py
 
+	print_status info "readme structure"
+	bash bin/check_readme_structure.sh README.md
+
+	print_status info "fixture scope"
+	"${list_poetry[@]}" run python bin/check_fixture_scope.py
+
 	print_status info "shell"
 	bash bin/lint_shell.sh
 
@@ -52,7 +58,7 @@ main() {
 	print_status info "github actions"
 	bash bin/lint_actions.sh
 
-	print_status success "lint OK — every gate passed"
+	print_status success "lint OK — pre-commit also runs the ratcheted gates (poe: pre-commit run --all-files)"
 }
 
 main "$@"

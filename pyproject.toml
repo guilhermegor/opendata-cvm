@@ -1,9 +1,7 @@
 [tool.poetry]
 name = "opendata-cvm"
-# The version source depends on how this project was scaffolded. OFFLINE (no remote): this static
-# version, hand-bumped via `poe bump_version`. ONLINE (GitHub remote): the scaffold rewrote this
-# to a "0.0.0" stub + poetry-dynamic-versioning, so the published version comes from the git tag
-# (vX.Y.Z) and `poe bump_version` is removed (the CI release workflows cut releases by tagging).
+# "0.0.0" is a stub: poetry-dynamic-versioning derives the published version from the git tag
+# (vX.Y.Z), and the CI release workflows cut releases by tagging. Never hand-bump this value.
 version = "0.0.0"
 description = "Biblioteca Python para os padrões de arquivo XML regulatórios da CVM."
 authors = ["guilhermegor"]

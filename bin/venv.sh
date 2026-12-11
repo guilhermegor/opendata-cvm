@@ -99,6 +99,8 @@ install_playwright() {
 try_install_playwright_browsers() {
 	local -a cmd_python=("$@")
 	local -a args_install=(chromium)
+	local str_hint="${cmd_python[*]}"
+	[[ "${cmd_python[0]}" == "run_poetry" ]] && str_hint="bash bin/poetry_exec.sh run python"
 	[[ "${OS_TYPE:-$(detect_os)}" == "linux" ]] && args_install+=(--with-deps)
 
 	print_status "info" "Installing Playwright browsers (best-effort)..."
@@ -106,7 +108,7 @@ try_install_playwright_browsers() {
 		print_status "success" "Playwright browsers installed"
 	else
 		print_status "warning" \
-			"Could not install Playwright browsers — init continues; run 'poetry run playwright install chromium' later if you need them"
+			"Could not install Playwright browsers — init continues; run '$str_hint -m playwright install chromium' later if you need them"
 	fi
 }
 
