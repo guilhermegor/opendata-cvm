@@ -1,9 +1,7 @@
 [tool.poetry]
 name = "opendata-cvm"
-# The version source depends on how this project was scaffolded. OFFLINE (no remote): this static
-# version, hand-bumped via `make bump_version`. ONLINE (GitHub remote): the scaffold rewrote this
-# to a "0.0.0" stub + poetry-dynamic-versioning, so the published version comes from the git tag
-# (vX.Y.Z) and `make bump_version` is removed (the CI release workflows cut releases by tagging).
+# "0.0.0" is a stub: poetry-dynamic-versioning derives the published version from the git tag
+# (vX.Y.Z), and the CI release workflows cut releases by tagging. Never hand-bump this value.
 version = "0.0.0"
 description = "Biblioteca Python para os padrões de arquivo XML regulatórios da CVM."
 authors = ["guilhermegor"]
@@ -39,6 +37,7 @@ openpyxl = ">=3.1.0"
 purepii-br = "^2.1.0"
 
 [tool.poetry.group.dev.dependencies]
+poethepoet = ">=0.35"
 pre-commit = ">=4.1.0"
 pretty-errors = ">=1.2.25"
 commitizen = ">=4.4.1"
@@ -59,7 +58,7 @@ coverage = ">=7.6.0"
 # pkg_resources and breaks on setuptools >= 81).
 genbadge = {extras = ["coverage"], version = ">=1.1.0"}
 # Static type-checker + non-Python lint gates (mirrored in .pre-commit-config and
-# `make lint`). shellcheck + shfmt are pip dev-deps (shellcheck-py/shfmt-py); lint_shell.sh resolves them via poetry run, falls back to a system binary, then skips.
+# `poe lint`). shellcheck + shfmt are pip dev-deps (shellcheck-py/shfmt-py); lint_shell.sh resolves them via poetry run, falls back to a system binary, then skips.
 mypy = ">=1.8.0"
 sqlfluff = ">=3.0.0"
 yamllint = ">=1.35.0"

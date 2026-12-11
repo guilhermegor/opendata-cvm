@@ -23,9 +23,10 @@ para a visão geral e o catálogo de leitores.
 ## Início rápido
 
 ```bash
-make init          # cria o virtualenv e instala os hooks de pre-commit
-make unit_tests    # executa a suíte de testes
-make docs_server   # serve esta documentação em http://0.0.0.0:8000
+bash bin/venv.sh                    # cria o virtualenv (traz o poe)
+bash bin/poe_exec.sh init           # instala os hooks de pre-commit
+bash bin/poe_exec.sh unit_tests     # executa a suíte de testes
+bash bin/poe_exec.sh docs_serve     # serve esta documentação em http://0.0.0.0:8000
 ```
 
 Instalação como dependência:
