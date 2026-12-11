@@ -36,13 +36,20 @@ mistura de grãos que o [CDA](cda.md) documenta. Faça o `join` você mesmo, nas
 no grão que precisar:
 
 ```python
-from filings_cvm.ingestion.fi import RegistroClasseReader, RegistroFundoReader
+from opendata_cvm.ingestion.fi import RegistroClasseReader, RegistroFundoReader
 
 fundos = RegistroFundoReader().read()
 classes = RegistroClasseReader().read()
 
-# fundo × classe, explicitamente, no grão que você escolhe:
-fc = classes.merge(fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"))
+# fundo × classe, explicitamente, no grão que você escolhe. 1.121 chaves de fundo se
+# repetem: escolha uma linha por fundo (aqui, o registro mais recente) antes do join, ou o
+# `validate` levanta em vez de duplicar classes em silêncio.
+fundos = fundos.sort_values("Data_Registro", na_position="first").drop_duplicates(
+    "ID_Registro_Fundo", keep="last"
+)
+fc = classes.merge(
+    fundos, on="ID_Registro_Fundo", suffixes=("_classe", "_fundo"), validate="many_to_one"
+)
 ```
 
 ### Sem mês de referência, chave quase única
@@ -68,7 +75,7 @@ dois não podem divergir.
 ### Listar os fundos em funcionamento
 
 ```python
-from filings_cvm.ingestion.fi import RegistroFundoReader
+from opendata_cvm.ingestion.fi import RegistroFundoReader
 
 fundos = RegistroFundoReader().read()
 ativos = fundos[fundos["Situacao"] == "Em Funcionamento Normal"]

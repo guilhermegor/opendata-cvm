@@ -96,7 +96,7 @@ code):
   override alike).
 - **Validation rejects sentinel garbage, not just wrong types.** Guard against `"nan"`,
   blank, and out-of-range/wrong-unit values before output — a type check alone passes a
-  stringified NaN straight through (see `utils.text.safe_str`).
+  stringified NaN straight through.
 - **Per-source keyed merge: restrict each partition to the keys it owns before concat.**
   When merging partitions keyed by an id, scope each partition to its own keys first so the
   merge key stays unique and a row from one source never overwrites another's.
