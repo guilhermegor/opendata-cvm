@@ -187,7 +187,7 @@ passo equivalente no CI. Todos passam na árvore atual, então nenhum precisa de
 | `check_docs_gap.py` | toda página publicada de `docs/` está no `nav` do `mkdocs.yml` e o `nav` tem no máximo 8 entradas no topo. Se `docs/CLAUDE.md` tiver uma tabela `## 1. File index`, ela também precisa listar toda página (hoje o arquivo não tem essa tabela, então esta camada não roda) | `exclude_docs` para uma página que não deve ser publicada |
 | `check_identifier_masking.py` | nenhum CPF/CNPJ mascarado comparado direto em SQL (`=`, `!=`, `<>`), em `==`/`!=` ou em argumento nomeado (casa zero linhas e não levanta erro). Não cobre `IN`, `LIKE`, `BETWEEN` nem `.eq`, `.isin` e `.loc` do pandas | `# identifier-mask-ok: <motivo>` |
 | `check_secrets.sh` | o gitleaks não encontra segredo (mudanças staged no hook, histórico completo no CI, que faz checkout com `fetch-depth: 0`) | uma entrada estreita e justificada em `.gitleaks.toml`. A própria `.gitleaks.toml` está na allowlist de caminhos, então nunca cole um segredo nela |
-| `check_clean_index.sh` | hook de pre-push e passo de CI: o índice está vazio, porque um commit rejeitado o deixa populado e o push enviaria o commit anterior | `git push --no-verify` |
+| `check_clean_index.sh` | hook de pre-push e passo de CI: o índice está vazio, porque um commit rejeitado o deixa populado e o push enviaria o commit anterior | `SKIP=check-clean-index git push` (pula só este hook) |
 
 `check_secrets.sh` é ignorado localmente quando o `gitleaks` não está instalado; o CI define
 `GITLEAKS_REQUIRED=1`, então a falta do binário falha lá. O `secret_scan.yaml` adiciona o

@@ -3,7 +3,7 @@ title = "opendata-cvm gitleaks"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "narrow, reasoned entries only"
 
 paths = [

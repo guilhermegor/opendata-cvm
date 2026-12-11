@@ -152,12 +152,12 @@ def resolve_module(path_src: pathlib.Path, str_module: str) -> pathlib.Path | No
     return path_module if path_module.is_file() else None
 
 
-def _all_entries(cls_assign: ast.Assign) -> list[str]:
-    """Return the string literals of an ``__all__ = [...]``/``(...)`` assignment.
+def _all_entries(cls_assign: ast.Assign | ast.AnnAssign | ast.AugAssign) -> list[str]:
+    """Return the string literals of an ``__all__ = [...]`` (or ``:``-annotated, or ``+=``) line.
 
     Parameters
     ----------
-    cls_assign : ast.Assign
+    cls_assign : ast.Assign or ast.AnnAssign or ast.AugAssign
         A top-level assignment node.
 
     Returns
@@ -165,8 +165,11 @@ def _all_entries(cls_assign: ast.Assign) -> list[str]:
     list of str
         The listed export names, or an empty list when this assignment is not ``__all__``.
     """
+    list_targets = (
+        cls_assign.targets if isinstance(cls_assign, ast.Assign) else [cls_assign.target]
+    )
     bool_is_all = any(
-        isinstance(cls_t, ast.Name) and cls_t.id == "__all__" for cls_t in cls_assign.targets
+        isinstance(cls_t, ast.Name) and cls_t.id == "__all__" for cls_t in list_targets
     )
     if not bool_is_all or not isinstance(cls_assign.value, ast.List | ast.Tuple):
         return []
@@ -175,6 +178,31 @@ def _all_entries(cls_assign: ast.Assign) -> list[str]:
         for cls_elt in cls_assign.value.elts
         if isinstance(cls_elt, ast.Constant) and isinstance(cls_elt.value, str)
     ]
+
+
+def _target_names(cls_target: ast.expr) -> set[str]:
+    """Return the plain names an assignment target binds.
+
+    ``a, (b, *c) = ...`` binds ``a``, ``b`` and ``c``. ``cache[key] = v`` and ``obj.attr = v``
+    bind nothing at module level, so the names inside them are not collected.
+
+    Parameters
+    ----------
+    cls_target : ast.expr
+        One target of an assignment.
+
+    Returns
+    -------
+    set of str
+        The names bound by the target.
+    """
+    if isinstance(cls_target, ast.Name):
+        return {cls_target.id}
+    if isinstance(cls_target, ast.Starred):
+        return _target_names(cls_target.value)
+    if isinstance(cls_target, ast.Tuple | ast.List):
+        return {str_n for cls_e in cls_target.elts for str_n in _target_names(cls_e)}
+    return set()
 
 
 def _bound_names(cls_node: ast.stmt) -> set[str]:
@@ -197,12 +225,7 @@ def _bound_names(cls_node: ast.stmt) -> set[str]:
     if isinstance(cls_node, ast.ImportFrom):
         return {cls_alias.asname or cls_alias.name for cls_alias in cls_node.names}
     if isinstance(cls_node, ast.Assign):
-        return {
-            cls_n.id
-            for cls_t in cls_node.targets
-            for cls_n in ast.walk(cls_t)
-            if isinstance(cls_n, ast.Name)
-        }
+        return {str_n for cls_t in cls_node.targets for str_n in _target_names(cls_t)}
     if isinstance(cls_node, ast.AnnAssign) and isinstance(cls_node.target, ast.Name):
         return {cls_node.target.id}
     return set()
@@ -225,9 +248,13 @@ def _flatten_blocks(list_body: list[ast.stmt]) -> list[ast.stmt]:
     list_flat: list[ast.stmt] = []
     for cls_node in list_body:
         list_flat.append(cls_node)
-        if isinstance(cls_node, ast.If | ast.With):
+        if isinstance(cls_node, ast.If | ast.With | ast.For | ast.While):
             list_flat += _flatten_blocks(cls_node.body + getattr(cls_node, "orelse", []))
-        elif isinstance(cls_node, ast.Try):
+        elif isinstance(cls_node, ast.Match):
+            list_flat += _flatten_blocks(
+                [cls_s for cls_c in cls_node.cases for cls_s in cls_c.body]
+            )
+        elif isinstance(cls_node, ast.Try | ast.TryStar):
             list_flat += _flatten_blocks(
                 cls_node.body
                 + [cls_stmt for cls_handler in cls_node.handlers for cls_stmt in cls_handler.body]
@@ -266,7 +293,7 @@ def defined_names(path_module: pathlib.Path) -> set[str] | None:
         set_names |= _bound_names(cls_node)
     if "*" in set_names:
         for cls_node in cls_tree.body:
-            if isinstance(cls_node, ast.Assign):
+            if isinstance(cls_node, ast.Assign | ast.AnnAssign | ast.AugAssign):
                 set_names.update(_all_entries(cls_node))
     return set_names
 

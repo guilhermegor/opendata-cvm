@@ -160,6 +160,16 @@ def test_secrets_reports_a_committed_secret_as_a_leak(tmp_path: Path) -> None:
 
 
 @_needs_gitleaks
+def test_secrets_loads_the_repo_config_and_still_reports_a_leak(tmp_path: Path) -> None:
+	"""The committed ``.gitleaks.toml`` must parse (a bad one is a tool error) and keep rules."""
+	path_repo = _repo(tmp_path)
+	shutil.copy(_BIN.parent / ".gitleaks.toml", path_repo / ".gitleaks.toml")
+	_commit_a_secret(path_repo)
+	int_rc, str_out = _output_in(path_repo, "check_secrets.sh", "--root", str(path_repo))
+	assert (int_rc, "potential secret" in str_out) == (1, True)
+
+
+@_needs_gitleaks
 def test_secrets_reports_a_tool_error_as_a_failure_not_a_leak(tmp_path: Path) -> None:
 	"""A scan that cannot run must not claim it found a secret."""
 	int_rc, str_out = _output_in(tmp_path, "check_secrets.sh", "--root", str(tmp_path / "missing"))

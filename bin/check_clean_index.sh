@@ -36,7 +36,7 @@ main() {
 	print_status "error" "Fix: re-run the commit and read its FULL output (never pipe it through"
 	print_status "error" "tail/grep - that is how the rejection scrolls off), then confirm HEAD"
 	print_status "error" "moved with 'git log --oneline -1'."
-	print_status "error" "Deliberate exception: 'git push --no-verify'."
+	print_status "error" "Deliberate exception: 'SKIP=check-clean-index git push'."
 	return 1
 }
 

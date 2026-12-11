@@ -729,7 +729,8 @@ def main(list_argv: list[str] | None = None) -> int:
             f"FAIL: 0 Python and 0 .sql files discovered under {_SRC_ROOT}/ - the identifier masking "
             f"check checked NOTHING. A wrong working directory or a broken glob reporting "
             f"success for having checked nothing is the exact failure this gate exists to "
-            f"prevent."
+            f"prevent.",
+            file=sys.stderr,
         )
         return 1
 

@@ -249,6 +249,32 @@ def test_docs_code_refs_checks_imports_with_irregular_whitespace(
 	assert refs.main(["--root", str(path_root)]) == 1
 
 
+@pytest.mark.parametrize(
+	"str_module",
+	[
+		"try:\n\tpass\nexcept* ValueError:\n\tLate = 1\n",
+		"match 1:\n\tcase 1:\n\t\tLate = 1\n",
+		"for _ in (1,):\n\tLate = 1\n",
+		"from os.path import *\n__all__: list[str] = ['Late']\n",
+		"from os.path import *\n__all__ = []\n__all__ += ['Late']\n",
+	],
+)
+def test_docs_code_refs_sees_names_bound_in_every_block_and_all_form(
+	tmp_path: Path, str_module: str
+) -> None:
+	"""Names bound in ``except*``, ``match`` or a loop, or in a typed or ``+=`` ``__all__``."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import Late\n```\n")
+	(path_root / "src" / "pkg" / "real.py").write_text(str_module, "utf-8")
+	assert refs.main(["--root", str(path_root)]) == 0
+
+
+def test_docs_code_refs_does_not_bind_the_names_inside_a_subscript_target(tmp_path: Path) -> None:
+	"""``cache[key] = 1`` binds ``cache``'s item, not a module-level ``key``."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import key\n```\n")
+	(path_root / "src" / "pkg" / "real.py").write_text("cache = {}\ncache[key] = 1\n", "utf-8")
+	assert refs.main(["--root", str(path_root)]) == 1
+
+
 def test_docs_code_refs_rejects_a_stale_all_entry(tmp_path: Path) -> None:
 	"""An ``__all__`` name nothing binds is not a defined name."""
 	path_root = _project(tmp_path, "```python\nfrom pkg.real import Old\n```\n")
@@ -381,6 +407,16 @@ def test_identifier_masking_advises_a_sql_comment_for_a_sql_file(
 	monkeypatch.chdir(tmp_path)
 	mask.main()
 	assert "-- identifier-mask-ok:" in capsys.readouterr().out
+
+
+def test_identifier_masking_reports_zero_files_on_stderr(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""An empty ``src/`` fails and says so on stderr, like every other ``FAIL:`` of the gate."""
+	(tmp_path / "src").mkdir()
+	monkeypatch.chdir(tmp_path)
+	int_exit = mask.main()
+	assert (int_exit, "checked NOTHING" in capsys.readouterr().err) == (1, True)
 
 
 def test_identifier_masking_honours_the_hatch_on_a_parsed_literal(
