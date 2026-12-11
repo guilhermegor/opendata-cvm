@@ -62,7 +62,8 @@ _RE_MASKED_CNPJ = re.compile(
 )
 
 _RE_TEXT_COMPARE = re.compile(
-    r"\b(\w*(?:cpf|cnpj)\w*)[\"`\]]?\s*(?:==|!=|<>|=)\s*['\"]([0-9A-Za-z./-]+)['\"]", re.IGNORECASE
+    r"\b(\w*(?:cpf|cnpj)\w*)[\"`\]]?\s*(?:==|!=|<>|=)\s*[Nn]?['\"]([0-9A-Za-z./-]+)['\"]",
+    re.IGNORECASE,
 )
 _RE_IDENT_NAME = re.compile(r"cpf|cnpj", re.IGNORECASE)
 

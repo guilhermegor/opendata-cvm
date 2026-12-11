@@ -27,7 +27,7 @@ main() {
 	fi
 
 	print_status "error" "Push blocked: the index is not empty (staged changes with no commit)."
-	print_status "error" "This almost always means a commit was REJECTED after 'git add' ran -"
+	print_status "error" "This usually means a commit was REJECTED after 'git add' ran (or you staged work for the next commit) -"
 	print_status "error" "the push would ship the PREVIOUS commit and still print success."
 	print_status "error" ""
 	print_status "error" "Staged but uncommitted:"

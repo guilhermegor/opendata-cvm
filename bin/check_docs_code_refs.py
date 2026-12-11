@@ -72,7 +72,7 @@ PATH_ROOT = PATH_DEFAULT_ROOT
 TUPLE_SKIP_DIRS = ("__pycache__", ".git", ".mypy_cache", ".pytest_cache", ".ruff_cache")
 
 _RE_FENCE_OPEN = re.compile(r"^(\s*)(`{3,}|~{3,})\s*(?:python|py)(?:\s.*)?$")
-_RE_FENCE_ANY = re.compile(r"^\s*(`{3,}|~{3,})")
+_RE_FENCE_ANY = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")
 _RE_ESCAPE_HATCH = re.compile(r"^\s*<!--\s*docs-refs-ok:\s*(\S.*?)\s*-->\s*$")
 _RE_ABS_IMPORT = re.compile(r"^from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+(.+)$")
 
@@ -251,7 +251,11 @@ def _bound_names(cls_node: ast.stmt) -> set[str]:
         return {cls_alias.asname or cls_alias.name for cls_alias in cls_node.names}
     if isinstance(cls_node, ast.Assign):
         return {str_n for cls_t in cls_node.targets for str_n in _target_names(cls_t)}
-    if isinstance(cls_node, ast.AnnAssign) and isinstance(cls_node.target, ast.Name):
+    if (
+        isinstance(cls_node, ast.AnnAssign)
+        and cls_node.value is not None
+        and isinstance(cls_node.target, ast.Name)
+    ):
         return {cls_node.target.id}
     return _loop_and_with_names(cls_node)
 
@@ -409,7 +413,7 @@ def fenced_python_blocks(path_md: pathlib.Path) -> list[tuple[int, list[str], bo
         a ``<!-- docs-refs-ok: <reason> -->`` comment sat immediately before the opening
         fence (blank lines tolerated in between).
     """
-    list_lines = path_md.read_text(encoding="utf-8").splitlines()
+    list_lines = path_md.read_text(encoding="utf-8-sig").splitlines()
     list_blocks: list[tuple[int, list[str], bool]] = []
     bool_exempt_next = False
     int_i = 0
@@ -604,7 +608,11 @@ def scan_file(
     int_raw = 0
     int_scoped = 0
     list_problems = []
-    for int_start, list_body, bool_exempt in fenced_python_blocks(path_md):
+    try:
+        list_blocks = fenced_python_blocks(path_md)
+    except UnicodeDecodeError as cls_exc:
+        return 0, 0, [f"{path_md}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
+    for int_start, list_body, bool_exempt in list_blocks:
         if bool_exempt:
             continue
         for int_lineno, str_module, str_names in import_statements(list_body, int_start):

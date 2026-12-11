@@ -270,6 +270,34 @@ def test_docs_code_refs_sees_names_bound_in_every_block_and_all_form(
 	assert refs.main(["--root", str(path_root)]) == 0
 
 
+def test_docs_code_refs_reports_a_non_utf8_page_as_a_finding(tmp_path: Path) -> None:
+	"""A page that is not UTF-8 fails readably instead of crashing with a traceback."""
+	path_root = _project(tmp_path, "# x\n")
+	(path_root / "docs" / "index.md").write_bytes(b"\xe9\xe9\n")
+	assert refs.main(["--root", str(path_root)]) == 1
+
+
+def test_docs_code_refs_reads_a_page_whose_first_line_is_a_fence_after_a_bom(
+	tmp_path: Path,
+) -> None:
+	"""A BOM before a first-line python fence must not hide the block."""
+	path_root = _project(tmp_path, "\ufeff```python\nfrom pkg.gone import x\n```\n")
+	assert refs.main(["--root", str(path_root)]) == 1
+
+
+def test_docs_code_refs_does_not_treat_inline_backticks_as_a_fence(tmp_path: Path) -> None:
+	"""A line of inline code that starts with three backticks opens no fence."""
+	str_doc = "```inline``` code\n\n```python\nfrom pkg.gone import x\n```\n"
+	assert refs.main(["--root", str(_project(tmp_path, str_doc))]) == 1
+
+
+def test_docs_code_refs_does_not_bind_a_value_less_annotation(tmp_path: Path) -> None:
+	"""``X: int`` declares a type and binds no module-level name."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import X\n```\n")
+	(path_root / "src" / "pkg" / "real.py").write_text("X: int\n", "utf-8")
+	assert refs.main(["--root", str(path_root)]) == 1
+
+
 def test_docs_code_refs_reads_a_module_with_a_utf8_bom(tmp_path: Path) -> None:
 	"""A BOM must not make the module unparsable, which would skip the symbol check."""
 	path_root = _project(tmp_path, "```python\nfrom pkg.real import Missing\n```\n")
@@ -336,6 +364,7 @@ def _masking_exit(tmp_path: Path, str_source: str, monkeypatch: pytest.MonkeyPat
 		"query = ('WHERE cpf = ' '\\'123.456.789-01\\'')\n",
 		"query = ('WHERE cpf = '\n\t'\"123.456.789-01\"')\n",
 		"query = \"SELECT 1 WHERE [cnpj] = '12.345.678/0001-95'\"\n",
+		"query = \"SELECT 1 WHERE cnpj = N'12.345.678/0001-95'\"\n",
 	],
 )
 def test_identifier_masking_rejects_quoted_and_adjacent_literals(
