@@ -247,12 +247,13 @@ str_db_password=$(_read_env_var DB_PASSWORD)
 
 ## Docstring URL convention (the `check-urls` hook)
 
-`bin/test_urls_docstrings.sh` (pre-commit `check-urls`) fetches every
-`https://…` URL it finds in a docstring and fails on any 3xx/4xx — it does
+`bin/test_urls_docstrings.sh` (pre-commit `check-urls`, `manual` stage; the weekly
+`docstring-urls.yaml` workflow runs it in CI) fetches every
+`https://…` URL it finds in a docstring and fails on any 3xx/4xx/5xx or missing response — it does
 **not** follow redirects. So never put a *fetchable* example URL in a
 docstring: doctest-style fakes (`https://hooks.slack.com/services/T000/…` →
-404) and truncated real links (`…/l/channel/19%3A…` → 302) will block the
-commit. The hook **skips host-only URLs** (regex `https?://[^/]+$`), so write
+404) and truncated real links (`…/l/channel/19%3A…` → 302) show up as dead links in the
+weekly issue. The hook **skips host-only URLs** (regex `https?://[^/]+$`), so write
 examples as bare hosts (`https://hooks.slack.com`) and refresh any stale doc
 URL to its current 200 home.
 

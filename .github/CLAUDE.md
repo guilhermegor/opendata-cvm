@@ -37,6 +37,11 @@ mirrored: codespell, `check_docstrings.py`, `check_typing.py`, `check_provenance
 unit + integration tests, and the coverage `fail-under` threshold. After changing a gate,
 confirm both files list it.
 
+**Deliberate exception — `check-urls` (#400).** The docstring URL check probes live hosts, so
+it is a `manual`-stage hook and its CI side is the weekly, non-blocking `docstring-urls.yaml`
+(findings become an opened issue, never a required check; the run itself goes red, but not required, only when the scan crashes, times out or finds nothing to scan), not a step in `tests.yaml`. Same shape as
+`contract-drift.yaml`; do not "fix" the missing `tests.yaml` step.
+
 ### ⚠️ `yamllint` does not lint the workflows in this directory — `actionlint` does
 
 They answer different questions, and only one of them is about *this* folder:

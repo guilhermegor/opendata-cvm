@@ -1,0 +1,100 @@
+name: Docstring URLs
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: docstring-urls
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Check docstring URLs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan docstring URLs
+        id: scan
+        timeout-minutes: 50
+        env:
+          URL_REPORT_FILE: ${{ runner.temp }}/dead_urls.tsv
+        run: bash bin/test_urls_docstrings.sh src
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/dead_urls.tsv
+          TITLE: "Dead URLs in docstrings"
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --app github-actions \
+            --search "in:title \"$TITLE\"" \
+            --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [[ ! -s "$REPORT" ]]; then
+            echo "No dead links."
+            if [[ -n "$number" ]]; then
+              gh issue close "$number" --comment "No dead docstring URLs in the latest scan."
+            fi
+            exit 0
+          fi
+          table() {
+            echo "| status | location | URL |"
+            echo "|---|---|---|"
+            awk -F'\t' -v want="$1" -v max=150 '
+              ($1 ~ /^[34]/) == (want == "dead") {
+                if (++n <= max) {
+                  gsub(/\|/, "\\|", $3)
+                  printf "| %s | `%s` | %s |\n", $1, $2, $3
+                }
+              }
+              END { if (n > max) printf "\n... and %d more rows, see the scan log of the run.\n", n - max }' "$REPORT"
+          }
+          {
+            echo "Weekly scan found problems in docstring URLs (run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo
+            echo "## Dead (3xx/4xx)"
+            echo
+            table dead
+            echo
+            echo "## Unreachable (no response or 5xx, possibly the runner and not the link)"
+            echo
+            table unreachable
+          } >"$RUNNER_TEMP/full_body.md"
+          head -c 60000 "$RUNNER_TEMP/full_body.md" >"$RUNNER_TEMP/body.md"
+          if (($(wc -c <"$RUNNER_TEMP/full_body.md") > 60000)); then
+            printf '\n\n_...truncated, see the job log._\n' >>"$RUNNER_TEMP/body.md"
+          fi
+          if [[ -n "$number" ]]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+      - name: Report a failed scan
+        if: (failure() || cancelled()) && steps.scan.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "Dead URLs in docstrings"
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --app github-actions \
+            --search "in:title \"$TITLE\"" \
+            --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          msg="The weekly docstring URL job failed before it could report (a crash, a missing path or a timeout, not a dead link): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --body "$msg"
+          else
+            gh issue create --title "$TITLE" --body "$msg"
+          fi
