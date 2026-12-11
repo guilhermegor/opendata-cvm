@@ -229,7 +229,7 @@ def _sql_file_problems(path_file: pathlib.Path) -> list[str]:
         Human-readable findings; empty when the file complies.
     """
     try:
-        str_text = path_file.read_text(encoding="utf-8")
+        str_text = path_file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as cls_exc:
         return [f"{path_file}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
     list_lines = _split_lines(str_text)
@@ -614,7 +614,7 @@ def check_python_file(path_file: pathlib.Path) -> list[str]:
         Human-readable findings; empty when the file complies.
     """
     try:
-        str_source = path_file.read_text(encoding="utf-8")
+        str_source = path_file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as cls_exc:
         return [f"{path_file}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
     try:

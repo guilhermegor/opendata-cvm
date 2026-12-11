@@ -189,7 +189,7 @@ passo equivalente no CI. Todos passam na árvore atual, então nenhum precisa de
 | `check_secrets.sh` | o gitleaks não encontra segredo (mudanças staged no hook, histórico completo no CI, que faz checkout com `fetch-depth: 0`) | uma entrada estreita e justificada em `.gitleaks.toml`. A própria `.gitleaks.toml` está na allowlist de caminhos, então nunca cole um segredo nela |
 | `check_clean_index.sh` | hook de pre-push e passo de CI: o índice está vazio, porque um commit rejeitado o deixa populado e o push enviaria o commit anterior | `SKIP=check-clean-index git push` (pula só este hook) |
 
-`check_secrets.sh` é ignorado localmente quando o `gitleaks` não está instalado; o CI define
+`check_secrets.sh` é ignorado localmente quando o `gitleaks` não está instalado; o `.gitleaks.toml` usa `[[allowlists]]`, que exige o gitleaks 8.25 ou mais novo (o CI fixa a 8.30.1), e uma versão mais antiga falha como erro de ferramenta, nunca como "sem vazamentos"; o CI define
 `GITLEAKS_REQUIRED=1`, então a falta do binário falha lá. O `secret_scan.yaml` adiciona o
 GitGuardian por cima quando o segredo `GITGUARDIAN_API_KEY` existe e avisa quando ele não existe.
 O esqueleto que o gate de docs impõe é declarado em `docs/.docs-skeleton.yaml` e mantido em

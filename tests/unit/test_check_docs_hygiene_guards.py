@@ -255,6 +255,8 @@ def test_docs_code_refs_checks_imports_with_irregular_whitespace(
 		"try:\n\tpass\nexcept* ValueError:\n\tLate = 1\n",
 		"match 1:\n\tcase 1:\n\t\tLate = 1\n",
 		"for _ in (1,):\n\tLate = 1\n",
+		"for Late in (1,):\n\tpass\n",
+		"with open('x') as Late:\n\tpass\n",
 		"from os.path import *\n__all__: list[str] = ['Late']\n",
 		"from os.path import *\n__all__ = []\n__all__ += ['Late']\n",
 	],
@@ -266,6 +268,13 @@ def test_docs_code_refs_sees_names_bound_in_every_block_and_all_form(
 	path_root = _project(tmp_path, "```python\nfrom pkg.real import Late\n```\n")
 	(path_root / "src" / "pkg" / "real.py").write_text(str_module, "utf-8")
 	assert refs.main(["--root", str(path_root)]) == 0
+
+
+def test_docs_code_refs_reads_a_module_with_a_utf8_bom(tmp_path: Path) -> None:
+	"""A BOM must not make the module unparsable, which would skip the symbol check."""
+	path_root = _project(tmp_path, "```python\nfrom pkg.real import Missing\n```\n")
+	(path_root / "src" / "pkg" / "real.py").write_text("\ufeffOther = 1\n", "utf-8")
+	assert refs.main(["--root", str(path_root)]) == 1
 
 
 def test_docs_code_refs_does_not_bind_the_names_inside_a_subscript_target(tmp_path: Path) -> None:
@@ -407,6 +416,15 @@ def test_identifier_masking_advises_a_sql_comment_for_a_sql_file(
 	monkeypatch.chdir(tmp_path)
 	mask.main()
 	assert "-- identifier-mask-ok:" in capsys.readouterr().out
+
+
+def test_identifier_masking_reads_a_file_with_a_utf8_bom(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""A BOM is not source: the file parses, so the finding is the literal itself."""
+	str_source = "\ufeffquery = \"WHERE cpf = '123.456.789-01'\"\n"
+	_masking_exit(tmp_path, str_source, monkeypatch)
+	assert "masked identifier literal" in capsys.readouterr().out
 
 
 def test_identifier_masking_reports_zero_files_on_stderr(

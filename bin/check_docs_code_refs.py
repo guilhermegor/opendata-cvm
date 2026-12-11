@@ -205,6 +205,31 @@ def _target_names(cls_target: ast.expr) -> set[str]:
     return set()
 
 
+def _loop_and_with_names(cls_node: ast.stmt) -> set[str]:
+    """Return the names a ``for`` target or the ``as`` parts of a ``with`` statement bind.
+
+    Parameters
+    ----------
+    cls_node : ast.stmt
+        A top-level statement.
+
+    Returns
+    -------
+    set of str
+        The bound names, or an empty set for any other statement.
+    """
+    if isinstance(cls_node, ast.For | ast.AsyncFor):
+        return _target_names(cls_node.target)
+    if isinstance(cls_node, ast.With | ast.AsyncWith):
+        return {
+            str_n
+            for cls_item in cls_node.items
+            if cls_item.optional_vars is not None
+            for str_n in _target_names(cls_item.optional_vars)
+        }
+    return set()
+
+
 def _bound_names(cls_node: ast.stmt) -> set[str]:
     """Return the names one top-level statement binds.
 
@@ -228,7 +253,7 @@ def _bound_names(cls_node: ast.stmt) -> set[str]:
         return {str_n for cls_t in cls_node.targets for str_n in _target_names(cls_t)}
     if isinstance(cls_node, ast.AnnAssign) and isinstance(cls_node.target, ast.Name):
         return {cls_node.target.id}
-    return set()
+    return _loop_and_with_names(cls_node)
 
 
 def _flatten_blocks(list_body: list[ast.stmt]) -> list[ast.stmt]:
@@ -248,7 +273,7 @@ def _flatten_blocks(list_body: list[ast.stmt]) -> list[ast.stmt]:
     list_flat: list[ast.stmt] = []
     for cls_node in list_body:
         list_flat.append(cls_node)
-        if isinstance(cls_node, ast.If | ast.With | ast.For | ast.While):
+        if isinstance(cls_node, ast.If | ast.With | ast.AsyncWith | ast.For | ast.While):
             list_flat += _flatten_blocks(cls_node.body + getattr(cls_node, "orelse", []))
         elif isinstance(cls_node, ast.Match):
             list_flat += _flatten_blocks(
@@ -284,7 +309,9 @@ def defined_names(path_module: pathlib.Path) -> set[str] | None:
         than report a false symbol mismatch.
     """
     try:
-        cls_tree = ast.parse(path_module.read_text(encoding="utf-8"), filename=str(path_module))
+        cls_tree = ast.parse(
+            path_module.read_text(encoding="utf-8-sig"), filename=str(path_module)
+        )
     except (SyntaxError, UnicodeDecodeError):
         return None
 
