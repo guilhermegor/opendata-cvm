@@ -268,8 +268,7 @@ def test_docs_code_refs_trusts_all_when_the_module_star_imports(tmp_path: Path) 
 def _can_symlink() -> bool:
 	"""Return whether this host lets the process create a directory symlink."""
 	with tempfile.TemporaryDirectory() as str_dir, contextlib.suppress(OSError):
-		os.symlink(str_dir, f"{str_dir}-link", target_is_directory=True)
-		os.unlink(f"{str_dir}-link")
+		os.symlink(str_dir, os.path.join(str_dir, "probe"), target_is_directory=True)
 		return True
 	return False
 
@@ -349,6 +348,39 @@ def test_identifier_masking_reports_an_f_string_once_with_pre_312_positions() ->
 	]
 	list_found = mask._string_literal_problems(cls_tree, Path("m.py"), str_source.splitlines())
 	assert (len(list_pinned) > 0, len(list_found)) == (True, 1)
+
+
+def test_identifier_masking_reports_a_string_inside_an_f_string_interpolation_once(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""A literal inside ``{...}`` is covered by the f-string's own segment, and only once."""
+	str_source = "x = f'''{run(\"WHERE cpf = '123.456.789-01'\")}'''\n"
+	int_exit = _masking_exit(tmp_path, str_source, monkeypatch)
+	assert (int_exit, capsys.readouterr().out.count("masked identifier literal")) == (1, 1)
+
+
+def test_identifier_masking_keeps_its_line_numbers_across_a_form_feed(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A form feed is not a line break for ``ast``; the hatch is still read on its own line."""
+	str_source = (
+		"x = 1\x0c\n"
+		"query = \"WHERE cpf = '123.456.789-01'\"  # identifier-mask-ok: published masked\n"
+	)
+	assert _masking_exit(tmp_path, str_source, monkeypatch) == 0
+
+
+def test_identifier_masking_advises_a_sql_comment_for_a_sql_file(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+	"""The hatch advice for a ``.sql`` finding must use ``--``, since ``#`` breaks the query."""
+	(tmp_path / "src").mkdir()
+	(tmp_path / "src" / "q.sql").write_text(
+		"SELECT 1 WHERE CNPJ = '12.345.678/0001-95';\n", "utf-8"
+	)
+	monkeypatch.chdir(tmp_path)
+	mask.main()
+	assert "-- identifier-mask-ok:" in capsys.readouterr().out
 
 
 def test_identifier_masking_honours_the_hatch_on_a_parsed_literal(

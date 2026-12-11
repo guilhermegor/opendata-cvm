@@ -122,6 +122,41 @@ def _line_allowed(list_lines: list[str], int_line: int) -> bool:
     return _hatch_reason(list_lines[int_line - 1]) is not None
 
 
+def _comment_prefix(path_file: pathlib.Path) -> str:
+    """Return the line-comment opener of the file kind: ``--`` for SQL, ``#`` for Python.
+
+    Parameters
+    ----------
+    path_file : pathlib.Path
+        The file the finding is in.
+
+    Returns
+    -------
+    str
+        The comment opener to put before the escape-hatch marker.
+    """
+    return "--" if path_file.suffix == ".sql" else "#"
+
+
+def _split_lines(str_text: str) -> list[str]:
+    """Split on the line breaks Python's tokenizer knows, not on every Unicode separator.
+
+    ``str.splitlines`` also breaks on form feed, ``\\x1c``-``\\x1e``, ``\\x85`` and the line and
+    paragraph separators, which shifts every later line against ``ast`` line numbers.
+
+    Parameters
+    ----------
+    str_text : str
+        The source text.
+
+    Returns
+    -------
+    list of str
+        The lines, split on ``\\n``, ``\\r\\n`` and ``\\r`` only.
+    """
+    return str_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
 def _mask_message(path_file: pathlib.Path, int_line: int, str_value: str) -> str:
     """Return the masked-identifier finding, naming the failure mode and the fix.
 
@@ -146,7 +181,7 @@ def _mask_message(path_file: pathlib.Path, int_line: int, str_value: str) -> str
         f"pass it through unmask_cpf()/unmask_cnpj() "
         f"(opendata_cvm._internal.utils.br_identifiers) first. For a column CVM publishes "
         f"masked (e.g. pj.CNPJ), the masked literal is correct: annotate the line "
-        f"# {_ALLOW_MARKER} <reason>"
+        f"{_comment_prefix(path_file)} {_ALLOW_MARKER} <reason>"
     )
 
 
@@ -197,7 +232,7 @@ def _sql_file_problems(path_file: pathlib.Path) -> list[str]:
         str_text = path_file.read_text(encoding="utf-8")
     except UnicodeDecodeError as cls_exc:
         return [f"{path_file}: not UTF-8, cannot be scanned ({cls_exc.reason})"]
-    list_lines = str_text.splitlines()
+    list_lines = _split_lines(str_text)
     list_problems: list[str] = []
     for int_line, str_value in _text_problems(str_text, path_file, 1):
         if _line_allowed(list_lines, int_line):
@@ -300,7 +335,8 @@ def _fstring_parts(cls_tree: ast.Module) -> set[int]:
     -------
     set of int
         ``id()`` of every descendant of an outermost ``JoinedStr`` (the f-string itself is
-        not included).
+        not included). A string inside an interpolation is still covered, because the f-string's
+        own source segment contains it.
     """
     set_ids: set[int] = set()
     for cls_node in ast.walk(cls_tree):
@@ -586,7 +622,7 @@ def check_python_file(path_file: pathlib.Path) -> list[str]:
     except SyntaxError as cls_exc:
         return [f"{path_file}: could not parse ({cls_exc})"]
 
-    list_lines = str_source.splitlines()
+    list_lines = _split_lines(str_source)
     list_problems = _string_literal_problems(cls_tree, path_file, list_lines)
     list_problems += _compare_problems(cls_tree, path_file, list_lines)
     list_problems += _keyword_problems(cls_tree, path_file, list_lines)

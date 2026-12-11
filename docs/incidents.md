@@ -37,7 +37,7 @@ válido, com os tipos certos, e o contrato passava.
 continuou verde.
 
 **Causa raiz.** Os 16 membros de demonstração do DFP colapsam em apenas 3 listas de colunas e são
-idênticos entre si. Um teste que só confere colunas e tipos não consegue distinguir `con` de `ind`.
+idênticos entre si dentro de cada lista. Um teste que só confere colunas e tipos não consegue distinguir `con` de `ind`.
 
 **A mudança.** Um teste de identidade do membro: cada membro sintético se identifica numa coluna, e
 o leitor só passa se devolver o membro que pediu.
