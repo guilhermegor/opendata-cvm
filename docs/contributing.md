@@ -75,8 +75,9 @@ reportado, assim como `for cls in ...` e `self = ...`), fixtures do pytest e de 
 funções `test_*`/`@fixture` em `tests/` (`tmp_path=None` é reportado: o pytest não injeta), parâmetros de funções de hook `pytest_*` num `conftest.py` em `tests/`,
 `model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe (vale o escopo
 mais próximo: uma classe dentro de função continua sendo classe), `collect_ignore`/`collect_ignore_glob` só em escopo de módulo (o pytest só os lê ali), nomes que declaram um tipo (`X: TypeAlias = ...`, `type X = ...` e chamadas ao `TypeVar`/
-`ParamSpec`/`TypeVarTuple`/`NewType` importados do `typing`, valendo o que o nome significa na linha da chamada, não no fim do arquivo), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os
-parâmetros que constam da assinatura do método da base (um parâmetro que o override
+`ParamSpec`/`TypeVarTuple`/`NewType` importados do `typing`, só em escopo de módulo e valendo o que o nome significa na linha da chamada; dentro de função, lambda ou classe a chamada é verificada como qualquer outra, use `# prefix-ok:`), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os
+parâmetros que o método da base aceita por palavra-chave (os somente-posicionais, como o `data` de
+`XMLParser.feed`, ficam sob a regra) (um parâmetro que o override
 acrescenta continua exigindo prefixo).
 A classe-base é resolvida pelos imports visíveis no escopo da própria classe; uma base
 local intermediária não é seguida, então o método que herda de terceiros através dela é

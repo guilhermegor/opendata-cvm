@@ -283,7 +283,7 @@ def test_override_through_a_submodule_import_is_exempt(tmp_path: Path) -> None:
 	"""``from pkg import mod`` + ``mod.Base`` resolves ``pkg.mod``, not ``pkg.Base``."""
 	str_src = (
 		"from xml.etree import ElementTree\n"
-		"class P(ElementTree.XMLParser):\n\tdef feed(self, data):\n\t\tpass\n"
+		"class P(ElementTree.XMLPullParser):\n\tdef feed(self, data):\n\t\tpass\n"
 	)
 	assert _names(tmp_path, str_src) == []
 
@@ -542,10 +542,15 @@ def test_single_dash_token_is_rejected(str_flag: str) -> None:
 	assert cls_ctp.main([str_flag]) == 2
 
 
-def test_explicit_file_outside_the_scan_dirs_is_skipped() -> None:
-	"""A root ``conftest.py`` is outside ``TUPLE_SCAN_DIRS``, so an explicit run skips it too."""
-	list_paths = cls_ctp.python_files([str(cls_ctp.PATH_ROOT / "conftest.py")])
-	assert list_paths == []
+def test_explicit_file_outside_the_scan_dirs_is_skipped(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A real root ``conftest.py`` is outside ``TUPLE_SCAN_DIRS``: skipped, and not an error."""
+	path_file = tmp_path / "conftest.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	list_errors = []
+	assert (cls_ctp.python_files([str(path_file)], list_errors), list_errors) == ([], [])
 
 
 def test_async_for_target_is_labelled_loop(tmp_path: Path) -> None:
@@ -964,7 +969,7 @@ def test_report_names_the_file_it_could_not_measure(
 	path_file = tmp_path / "m.py"
 	path_file.write_text("def (:\n", encoding="utf-8")
 	cls_ctp.print_report([path_file], _prefixes(), ())
-	assert "skipped (cannot read or parse)" in capsys.readouterr().out
+	assert "skipped (cannot read or parse)" in capsys.readouterr().err
 
 
 def test_match_capture_shadows_an_import(tmp_path: Path) -> None:
@@ -1143,7 +1148,7 @@ def test_report_mode_prints_the_directories_it_could_not_read(
 	"""``--report`` stays exit 0 but names an unreadable directory on stderr, like the registry."""
 	monkeypatch.setattr(cls_ctp, "python_files", _files_with_error)
 	cls_ctp.main(["--report"])
-	assert "locked: cannot read the directory" in capsys.readouterr().err
+	assert "locked: cannot check (Permission denied)" in capsys.readouterr().err
 
 
 _STR_FACTORY_IMPORT = "from typing import TypeVar\n"
@@ -1206,10 +1211,10 @@ def test_local_call_before_a_later_typing_import_is_flagged(tmp_path: Path) -> N
 	assert _names(tmp_path, str_src) == ["value"]
 
 
-def test_function_body_sees_the_end_state_factory(tmp_path: Path) -> None:
-	"""A function body runs when called, so the module's final binding decides there."""
-	str_src = "def fn_make():\n\tT = TypeVar('T')\n\treturn T\nfrom typing import TypeVar\n"
-	assert _names(tmp_path, str_src) == []
+def test_function_body_call_is_never_a_typing_factory(tmp_path: Path) -> None:
+	"""A function binds its own names, so a call in its body is checked like any other."""
+	str_src = "from typing import TypeVar\ndef fn_make():\n\tT = TypeVar('T')\n\treturn T\n"
+	assert _names(tmp_path, str_src) == ["T"]
 
 
 def _assign_targets(list_nodes: list) -> list:
@@ -1443,29 +1448,56 @@ def test_existing_out_of_scope_python_file_is_still_skipped(
 	assert cls_ctp.main([str(path_file)]) == 0
 
 
-def test_ambiguous_factory_binding_denies_the_function_body_exemption(tmp_path: Path) -> None:
-	"""An earlier local ``def`` of the name makes the later typing import ambiguous."""
+def test_parameter_named_like_the_typing_module_gets_no_exemption(tmp_path: Path) -> None:
+	"""``def f(typing)`` shadows the module, so ``typing.NewType(...)`` is a value."""
+	str_src = "import typing\ndef fn_f(typing):\n\tx = typing.NewType('x', int)\n"
+	assert "x" in _names(tmp_path, str_src)
+
+
+def test_local_rebinding_of_a_factory_in_a_function_gets_no_exemption(tmp_path: Path) -> None:
+	"""A local ``TypeVar = make`` makes the following call an ordinary one."""
 	str_src = (
-		"def fn_factory(str_x):\n\treturn str_x\n"
-		"def fn_build():\n\tvalue = fn_factory('value')\n\treturn value\n"
-		"from typing import TypeVar as fn_factory\n"
+		"from typing import TypeVar\ndef fn_f(make):\n\tTypeVar = make\n\tvalue = TypeVar('v')\n"
 	)
 	assert "value" in _names(tmp_path, str_src)
 
 
-def test_unambiguous_typing_import_keeps_the_function_body_exemption(tmp_path: Path) -> None:
-	"""Negative control: with only the typing binding, the call in a function is a declaration."""
-	str_src = (
-		"from typing import TypeVar as fn_factory\n"
-		"def fn_build():\n\tvalue = fn_factory('value')\n\treturn value\n"
-	)
+def test_function_local_typing_import_is_checked_like_any_call(tmp_path: Path) -> None:
+	"""The local import is not modelled either, so the call is flagged: use ``# prefix-ok:``."""
+	str_src = "def fn_f():\n\tfrom typing import TypeVar\n\tT = TypeVar('T')\n"
+	assert _names(tmp_path, str_src) == ["T"]
+
+
+def test_class_body_call_is_never_a_typing_factory(tmp_path: Path) -> None:
+	"""A class body binds its own names too, so the module-scope state does not reach in."""
+	str_src = "from typing import TypeVar\nclass A:\n\tT = TypeVar('T')\n"
+	assert _names(tmp_path, str_src) == ["T"]
+
+
+def test_module_scope_typing_import_keeps_the_exemption(tmp_path: Path) -> None:
+	"""Negative control: the module-level declaration, the real-tree shape, stays exempt."""
+	str_src = "from typing import ParamSpec, TypeVar\n_P = ParamSpec('_P')\n_R = TypeVar('_R')\n"
 	assert _names(tmp_path, str_src) == []
 
 
-def test_repeated_typing_import_of_the_same_name_is_unambiguous(tmp_path: Path) -> None:
-	"""Control: importing the same typing factory twice is not a second meaning."""
+def test_positional_only_base_parameter_is_not_exempt(tmp_path: Path) -> None:
+	"""``XMLParser.feed(self, data, /)`` is positional-only: ``data`` is the override's name."""
 	str_src = (
-		"from typing import TypeVar\nfrom typing import TypeVar\n"
-		"def fn_build():\n\tvalue = TypeVar('value')\n\treturn value\n"
+		"from xml.etree import ElementTree\n"
+		"class P(ElementTree.XMLParser):\n\tdef feed(self, data):\n\t\tpass\n"
 	)
-	assert _names(tmp_path, str_src) == []
+	assert _names(tmp_path, str_src) == ["data"]
+
+
+def test_area_of_an_ingestion_file_is_its_root_not_the_file() -> None:
+	"""``src/pkg/ingestion/file.py`` buckets under ``src/pkg/ingestion``, as before the guard."""
+	path_file = cls_ctp.PATH_ROOT / "src" / "pkg" / "ingestion" / "_base_meta_reader.py"
+	assert cls_ctp.area_of(path_file) == "src/pkg/ingestion"
+
+
+def test_scan_error_message_does_not_claim_a_directory(
+	capsys: pytest.CaptureFixture,
+) -> None:
+	"""A missing file argument must not read as an unreadable directory."""
+	cls_ctp.report_scan_errors([OSError(2, "no such file or directory", "foo.py")])
+	assert "foo.py: cannot check (no such file or directory)" in capsys.readouterr().err

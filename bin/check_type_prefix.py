@@ -434,7 +434,7 @@ def import_bindings(cls_node: ast.AST) -> list:
 	list of tuple
 		``(lineno, name, (module, attribute))`` per alias; ``attribute`` is ``""`` for
 		``import a.b as x``. A relative import binds its aliases with origin ``None``: first-party,
-			never resolved, but it still shadows an earlier third-party alias of the same name.
+		never resolved, but it still shadows an earlier third-party alias of the same name.
 	"""
 	if isinstance(cls_node, ast.ImportFrom):
 		bool_absolute = bool(cls_node.module) and cls_node.level == 0
@@ -489,8 +489,8 @@ def scope_bindings(cls_scope: ast.AST) -> list:
 	Returns
 	-------
 	list of tuple
-		``(lineno, name, origin)`` per binding; ``origin`` is ``(module, attribute)`` for an
-		import (``attribute`` is ``""`` for ``import a.b as x``) and ``None`` for any other
+		``(lineno, name, origin, col_offset)`` per binding; ``origin`` is ``(module, attribute)``
+		for an import (``attribute`` is ``""`` for ``import a.b as x``) and ``None`` for any other
 		binding, which shadows an earlier import of the same name. A function's parameters
 		bind at its own line, so a parameter shadows an enclosing import for every class
 		defined in the body.
@@ -796,11 +796,19 @@ def base_method_params(cls_base_type: object, str_method: str) -> frozenset:
 	Returns
 	-------
 	frozenset of str
-		The names in the base method's signature; empty when the signature cannot be read, so
+		The names in the base method's signature that a caller can pass by keyword; a
+		positional-only parameter (``feed(self, data, /)``) is not bound by name, so the override
+		may name it freely and it stays under the rule. Empty when the signature cannot be read, so
 		an unreadable base exempts nothing.
 	"""
 	try:
-		return frozenset(inspect.signature(getattr(cls_base_type, str_method)).parameters)
+		return frozenset(
+			str_param
+			for str_param, cls_param in inspect.signature(
+				getattr(cls_base_type, str_method)
+			).parameters.items()
+			if cls_param.kind is not inspect.Parameter.POSITIONAL_ONLY
+		)
 	except Exception:  # noqa: BLE001 - a base's descriptor or __getattr__ may raise anything
 		return frozenset()
 
@@ -1176,7 +1184,7 @@ def typing_import_names(cls_node: ast.AST) -> tuple:
 	return [], [], []
 
 
-def typing_factory_states(cls_tree: ast.Module) -> tuple:
+def typing_factory_states(cls_tree: ast.Module) -> dict:
 	"""Record which names mean the typing type factories before each module-scope statement.
 
 	Parameters
@@ -1186,36 +1194,27 @@ def typing_factory_states(cls_tree: ast.Module) -> tuple:
 
 	Returns
 	-------
-	tuple
-		``(dict_states, tuple_end)``: ``dict_states`` maps each ``module_statements`` node to the
-		``(factory aliases, TypeAlias aliases, typing module aliases)`` in effect when it runs,
-		and ``tuple_end``
-		is the state a function body sees when it is called: the state after the last statement,
-		minus every name that also had a non-typing binding anywhere at module scope, so an
-		ambiguous name is never granted the exemption (only an unambiguous typing import is).
+	dict
+		Maps each ``module_statements`` node to the ``(factory aliases, TypeAlias aliases, typing
+		module aliases)`` in effect when it runs. Only module scope is modelled, so nothing here
+		speaks for a function or class body.
 	"""
 	dict_states = {}
 	list_state = [[], [], []]
-	list_ambiguous = []
 	for cls_node in module_statements(cls_tree):
 		dict_states[cls_node] = tuple(map(tuple, list_state))
 		list_bound = statement_bindings(cls_node)
-		list_new = typing_import_names(cls_node)
-		list_typing = [str_name for list_names in list_new for str_name in list_names]
-		list_ambiguous.extend(str_name for str_name in list_bound if str_name not in list_typing)
 		list_state = [
 			[str_name for str_name in list_names if str_name not in list_bound] + list_added
-			for list_names, list_added in zip(list_state, list_new, strict=True)
+			for list_names, list_added in zip(
+				list_state, typing_import_names(cls_node), strict=True
+			)
 		]
-	tuple_end = tuple(
-		tuple(str_name for str_name in list_names if str_name not in list_ambiguous)
-		for list_names in list_state
-	)
-	return dict_states, tuple_end
+	return dict_states
 
 
-def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> tuple:
-	"""Return the typing-factory state a node sees when it runs.
+def factories_at(cls_node: ast.AST, dict_parents: dict, dict_states: dict) -> tuple:
+	"""Return the typing-factory state a node sees when it runs, empty outside module scope.
 
 	Parameters
 	----------
@@ -1223,25 +1222,27 @@ def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> 
 		Any node of the tree.
 	dict_parents : dict
 		Child-to-parent mapping for the tree.
-	tuple_states : tuple
+	dict_states : dict
 		``typing_factory_states`` of the file.
 
 	Returns
 	-------
 	tuple
 		The state before the nearest enclosing module-scope statement, so a later rebinding
-		cannot reach back; the end state inside a function or lambda, which runs only when
-		called.
+		cannot reach back. Inside a function, lambda or class body the state is empty: those
+		scopes bind their own parameters, locals and imports, which this model does not track,
+		so a call there is never taken for a typing factory and is checked like any other name.
 	"""
-	dict_states, tuple_end = tuple_states
 	cls_current = cls_node
 	while cls_current is not None:
 		if isinstance(cls_current, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
-			return tuple_end
+			break
+		if isinstance(cls_current, ast.ClassDef):
+			break
 		if cls_current in dict_states:
 			return dict_states[cls_current]
 		cls_current = dict_parents.get(cls_current)
-	return tuple_end
+	return ((), (), ())
 
 
 def is_type_alias_annotation(cls_annotation: ast.expr, tuple_factories: tuple) -> bool:
@@ -1252,7 +1253,8 @@ def is_type_alias_annotation(cls_annotation: ast.expr, tuple_factories: tuple) -
 	cls_annotation : ast.expr
 		The annotation of an annotated assignment.
 	tuple_factories : tuple
-		The ``(aliases, typing module aliases)`` in effect where the assignment runs.
+		The ``(factory aliases, TypeAlias aliases, typing module aliases)`` in effect where the
+		assignment runs.
 
 	Returns
 	-------
@@ -1282,9 +1284,9 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories:
 	dict_parents : dict
 		Child-to-parent mapping for the tree.
 	tuple_factories : tuple
-		The ``(factory aliases, typing module aliases)`` in effect where the assignment runs
-		(``factories_at``), so only a call that really resolves to the typing factory there
-		counts, never a local function that happens to share its name.
+		The ``(factory aliases, TypeAlias aliases, typing module aliases)`` in effect where the
+		assignment runs (``factories_at``), so only a call that really resolves to the typing
+		factory there counts, never a local function that happens to share its name.
 
 	Returns
 	-------
@@ -1330,11 +1332,11 @@ def binding_sites(cls_tree: ast.Module) -> list:
 		for cls_child in ast.iter_child_nodes(cls_parent)
 	}
 	list_sites = []
-	tuple_states = typing_factory_states(cls_tree)
+	dict_states = typing_factory_states(cls_tree)
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
 			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS) or is_type_declaration(
-				cls_node, dict_parents, factories_at(cls_node, dict_parents, tuple_states)
+				cls_node, dict_parents, factories_at(cls_node, dict_parents, dict_states)
 			):
 				continue
 			str_source = binding_kind(cls_node, dict_parents)
@@ -1789,7 +1791,9 @@ def area_of(path_file: pathlib.Path) -> str:
 		``src/<package>/ingestion/<root>``, ``src/<package>/<section>``, ``tests/<kind>`` or
 		``bin``; ``<package>`` is whatever the file's repository ships under ``src/``.
 	"""
-	tuple_parts = (*pathlib.Path(show(path_file)).parts, ".")
+	tuple_parts = pathlib.Path(show(path_file)).parts
+	if not tuple_parts:
+		return "."
 	if tuple_parts[0] == "src" and tuple_parts[2:3] == ("ingestion",) and len(tuple_parts) > 4:
 		return "/".join(tuple_parts[:4])
 	if tuple_parts[0] == "src":
@@ -1850,7 +1854,7 @@ def print_report(list_paths: list, tuple_prefixes: tuple, tuple_fixtures: tuple)
 		f"\nTOTAL {sum(dict_area.values())} across {len(list_paths) - len(list_skipped)} file(s)"
 	)
 	for path_file in list_skipped:
-		print(f"skipped (cannot read or parse): {show(path_file)}")
+		note_skipped(path_file)
 
 
 def print_mismatches(list_paths: list, tuple_prefixes: tuple) -> None:
@@ -1904,7 +1908,7 @@ def report_scan_errors(list_errors: list) -> int:
 	"""
 	for cls_error in list_errors:
 		print(
-			f"{cls_error.filename}: cannot read the directory ({cls_error.strerror})",
+			f"{cls_error.filename}: cannot check ({cls_error.strerror})",
 			file=sys.stderr,
 		)
 	return len(list_errors)
