@@ -1489,6 +1489,33 @@ def test_positional_only_base_parameter_is_not_exempt(tmp_path: Path) -> None:
 	assert _names(tmp_path, str_src) == ["data"]
 
 
+def test_variadic_base_parameter_is_not_exempt(tmp_path: Path) -> None:
+	"""A base ``run(self, *args, **kwargs)`` cannot be called as ``run(args=...)``."""
+	str_src = (
+		"class B:\n\tdef run(self, *args, **kwargs):\n\t\tpass\n"
+		"class C(B):\n\tdef run(self, args):\n\t\tpass\n"
+	)
+	assert _names(tmp_path, str_src) == ["args", "kwargs", "args"]
+
+
+def test_generate_tests_hook_in_a_test_module_is_exempt(tmp_path: Path) -> None:
+	"""Pytest collects ``pytest_generate_tests`` from test modules, so ``metafunc`` stays."""
+	str_src = "def pytest_generate_tests(metafunc):\n\tpass\n"
+	assert _names(tmp_path, str_src, (), "tests/unit/test_x.py") == []
+
+
+def test_explicit_duplicates_are_checked_once(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""A file named twice, or by its directory too, yields one entry."""
+	(tmp_path / "src").mkdir()
+	path_file = tmp_path / "src" / "m.py"
+	path_file.write_text("x = 1\n", encoding="utf-8")
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	list_argv = [str(path_file), str(path_file), str(tmp_path / "src")]
+	assert cls_ctp.python_files(list_argv, []) == [path_file.resolve()]
+
+
 def test_area_of_an_ingestion_file_is_its_root_not_the_file() -> None:
 	"""``src/pkg/ingestion/file.py`` buckets under ``src/pkg/ingestion``, as before the guard."""
 	path_file = cls_ctp.PATH_ROOT / "src" / "pkg" / "ingestion" / "_base_meta_reader.py"

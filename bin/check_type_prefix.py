@@ -807,7 +807,12 @@ def base_method_params(cls_base_type: object, str_method: str) -> frozenset:
 			for str_param, cls_param in inspect.signature(
 				getattr(cls_base_type, str_method)
 			).parameters.items()
-			if cls_param.kind is not inspect.Parameter.POSITIONAL_ONLY
+			if cls_param.kind
+			not in (
+				inspect.Parameter.POSITIONAL_ONLY,
+				inspect.Parameter.VAR_POSITIONAL,
+				inspect.Parameter.VAR_KEYWORD,
+			)
 		)
 	except Exception:  # noqa: BLE001 - a base's descriptor or __getattr__ may raise anything
 		return frozenset()
@@ -989,14 +994,15 @@ def is_pytest_hook(
 	Returns
 	-------
 	bool
-		True for a module-level ``pytest_*`` function in a ``conftest.py`` under ``tests/``: its
+		True for a module-level ``pytest_*`` function in a ``conftest.py`` under ``tests/``, or a
+		``pytest_generate_tests`` in any module there (pytest collects it from test modules): its
 		argument names are the hook specification's, and renaming one raises
 		``PluginValidationError``.
 		An ordinary ``pytest_helper`` elsewhere is not a hook, so it keeps the rule.
 	"""
 	return (
 		cls_func.name.startswith("pytest_")
-		and path_file.name == "conftest.py"
+		and (path_file.name == "conftest.py" or cls_func.name == "pytest_generate_tests")
 		and under_tests(path_file)
 		and isinstance(dict_parents.get(cls_func), ast.Module)
 	)
@@ -1702,7 +1708,7 @@ def python_files(list_argv: list, list_errors: list | None = None) -> list:
 		for str_dir in TUPLE_SCAN_DIRS:
 			if (PATH_ROOT / str_dir).is_dir():
 				list_paths.extend(walk_python_files(PATH_ROOT / str_dir, list_errors.append))
-	return sorted(path_file for path_file in list_paths if "__pycache__" not in path_file.parts)
+	return sorted({path_file for path_file in list_paths if "__pycache__" not in path_file.parts})
 
 
 def expand_directory(path_dir: pathlib.Path, list_errors: list) -> list:
@@ -1754,7 +1760,7 @@ def explicit_files(list_argv: list, list_errors: list) -> list:
 			list_errors.append(OSError(2, "no such file or directory", str_arg))
 		elif str_arg.endswith(".py"):
 			list_given.append(path_arg)
-	return [path_file for path_file in list_given if in_scan_dirs(path_file)]
+	return list(dict.fromkeys(path_file for path_file in list_given if in_scan_dirs(path_file)))
 
 
 def in_scan_dirs(path_file: pathlib.Path) -> bool:
