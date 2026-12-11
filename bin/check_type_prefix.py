@@ -24,7 +24,8 @@ Exempt, because the code does not choose the name:
   and pytest read by that exact name;
 - every parameter of a module-level ``pytest_*`` hook implementation in a ``conftest.py`` under
   ``tests/``, which pluggy matches by name;
-- a top-level ``collect_ignore`` / ``collect_ignore_glob`` (pytest reads them by name), and a
+- a module-level ``collect_ignore`` / ``collect_ignore_glob`` (pytest reads them by name;
+  a class-level one is the repository's own name and keeps the rule), and a
   name that declares a type: ``X: TypeAlias = ...``, ``type X = ...`` and a call to the
   imported ``typing`` ``TypeVar`` / ``ParamSpec`` / ``TypeVarTuple`` / ``NewType``;
 - a parameter of a method that directly overrides a non-dunder method declared (outside
@@ -93,6 +94,7 @@ TUPLE_FRAMEWORK_NAMES = (
 	"collect_ignore",
 	"collect_ignore_glob",
 )
+TUPLE_MODULE_ONLY_NAMES = ("collect_ignore", "collect_ignore_glob")
 TUPLE_TYPE_FACTORIES = ("TypeVar", "ParamSpec", "TypeVarTuple", "NewType")
 TUPLE_TYPING_MODULES = ("typing", "typing_extensions")
 DICT_SCOPE_CACHE = {}
@@ -213,6 +215,7 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 		try:
 			cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
 		except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
+			print(f"fixture registry: skipped unparsable {path_file}", file=sys.stderr)
 			continue
 		for cls_node in ast.walk(cls_tree):
 			if isinstance(cls_node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
@@ -719,7 +722,7 @@ def base_method_params(cls_base_type: object, str_method: str) -> frozenset:
 	"""
 	try:
 		return frozenset(inspect.signature(getattr(cls_base_type, str_method)).parameters)
-	except (AttributeError, TypeError, ValueError):
+	except Exception:  # noqa: BLE001 - a base's descriptor or __getattr__ may raise anything
 		return frozenset()
 
 
@@ -966,8 +969,6 @@ def module_statements(cls_tree: ast.Module) -> list:
 			if isinstance(cls_child, ast.stmt | ast.ExceptHandler | ast.match_case):
 				list_children.append(cls_child)
 		list_stack.extend(reversed(list_children))
-		if isinstance(cls_node, ast.ExceptHandler | ast.match_case):
-			list_stack.extend(reversed(cls_node.body))
 	return list_found
 
 
@@ -1079,6 +1080,67 @@ def typing_import_names(cls_node: ast.AST) -> tuple:
 	return [], []
 
 
+def typing_factory_states(cls_tree: ast.Module) -> tuple:
+	"""Record which names mean the typing type factories before each module-scope statement.
+
+	Parameters
+	----------
+	cls_tree : ast.Module
+		A parsed source file.
+
+	Returns
+	-------
+	tuple
+		``(dict_states, tuple_end)``: ``dict_states`` maps each ``module_statements`` node to the
+		``(factory aliases, typing module aliases)`` in effect when it runs, and ``tuple_end``
+		is the state after the last statement, which a function body sees when it is called.
+	"""
+	dict_states = {}
+	list_aliases = []
+	list_typing_modules = []
+	for cls_node in module_statements(cls_tree):
+		dict_states[cls_node] = (tuple(list_aliases), tuple(list_typing_modules))
+		list_bound = statement_bindings(cls_node)
+		list_aliases = [str_name for str_name in list_aliases if str_name not in list_bound]
+		list_typing_modules = [
+			str_name for str_name in list_typing_modules if str_name not in list_bound
+		]
+		list_new_aliases, list_new_modules = typing_import_names(cls_node)
+		list_aliases.extend(list_new_aliases)
+		list_typing_modules.extend(list_new_modules)
+	return dict_states, (tuple(list_aliases), tuple(list_typing_modules))
+
+
+def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> tuple:
+	"""Return the typing-factory state a node sees when it runs.
+
+	Parameters
+	----------
+	cls_node : ast.AST
+		Any node of the tree.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+	tuple_states : tuple
+		``typing_factory_states`` of the file.
+
+	Returns
+	-------
+	tuple
+		The state before the nearest enclosing module-scope statement, so a later rebinding
+		cannot reach back; the end state inside a function or lambda, which runs only when
+		called.
+	"""
+	dict_states, tuple_end = tuple_states
+	cls_current = cls_node
+	while cls_current is not None:
+		if isinstance(cls_current, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+			return tuple_end
+		if cls_current in dict_states:
+			return dict_states[cls_current]
+		cls_current = dict_parents.get(cls_current)
+	return tuple_end
+
+
 def typing_factories(cls_tree: ast.Module) -> tuple:
 	"""Find the module-scope names that still mean the typing type factories at the end.
 
@@ -1096,18 +1158,8 @@ def typing_factories(cls_tree: ast.Module) -> tuple:
 		walrus, ``import``, ``match`` capture, ``del``): a later binding of the same name drops it.
 		An import inside a function binds no module-scope name.
 	"""
-	list_aliases = []
-	list_typing_modules = []
-	for cls_node in module_statements(cls_tree):
-		list_bound = statement_bindings(cls_node)
-		list_aliases = [str_name for str_name in list_aliases if str_name not in list_bound]
-		list_typing_modules = [
-			str_name for str_name in list_typing_modules if str_name not in list_bound
-		]
-		list_new_aliases, list_new_modules = typing_import_names(cls_node)
-		list_aliases.extend(list_new_aliases)
-		list_typing_modules.extend(list_new_modules)
-	return list_aliases, list_typing_modules
+	tuple_aliases, tuple_typing_modules = typing_factory_states(cls_tree)[1]
+	return list(tuple_aliases), list(tuple_typing_modules)
 
 
 def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:
@@ -1120,8 +1172,9 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories:
 	dict_parents : dict
 		Child-to-parent mapping for the tree.
 	tuple_factories : tuple
-		``typing_factories`` of the file, so only a call that really resolves to the typing
-		factory counts, never a local function that happens to share its name.
+		The ``(factory aliases, typing module aliases)`` in effect where the assignment runs
+		(``factories_at``), so only a call that really resolves to the typing factory there
+		counts, never a local function that happens to share its name.
 
 	Returns
 	-------
@@ -1167,11 +1220,11 @@ def binding_sites(cls_tree: ast.Module) -> list:
 		for cls_child in ast.iter_child_nodes(cls_parent)
 	}
 	list_sites = []
-	tuple_factories = typing_factories(cls_tree)
+	tuple_states = typing_factory_states(cls_tree)
 	for cls_node in ast.walk(cls_tree):
 		if isinstance(cls_node, ast.Name) and isinstance(cls_node.ctx, ast.Store):
 			if isinstance(dict_parents.get(cls_node), TUPLE_TYPE_ALIAS) or is_type_declaration(
-				cls_node, dict_parents, tuple_factories
+				cls_node, dict_parents, factories_at(cls_node, dict_parents, tuple_states)
 			):
 				continue
 			str_source = binding_kind(cls_node, dict_parents)
@@ -1288,6 +1341,30 @@ def has_default(cls_func: ast.FunctionDef | ast.AsyncFunctionDef, cls_arg: ast.a
 	)
 
 
+def is_framework_name(str_name: str, cls_node: ast.AST, dict_parents: dict) -> bool:
+	"""Return whether an assigned name is one a framework reads by that exact name.
+
+	Parameters
+	----------
+	str_name : str
+		The bound name.
+	cls_node : ast.AST
+		The binding node.
+	dict_parents : dict
+		Child-to-parent mapping for the tree.
+
+	Returns
+	-------
+	bool
+		True for ``collect_ignore``/``collect_ignore_glob`` at module scope (the only place
+		pytest reads them) and for the other framework names at module or class scope.
+	"""
+	str_scope = scope_kind(cls_node, dict_parents)
+	if str_name in TUPLE_MODULE_ONLY_NAMES:
+		return str_scope == "module"
+	return str_name in TUPLE_FRAMEWORK_NAMES and str_scope != "function"
+
+
 def is_exempt(
 	str_name: str,
 	str_source: str,
@@ -1323,9 +1400,7 @@ def is_exempt(
 	if is_receiver(str_name, str_source, cls_node, dict_parents):
 		return True
 	if str_source == "assign":
-		return (
-			str_name in TUPLE_FRAMEWORK_NAMES and scope_kind(cls_node, dict_parents) != "function"
-		)
+		return is_framework_name(str_name, cls_node, dict_parents)
 	if str_source != "param":
 		return False
 	cls_owner = owner_function(cls_node, dict_parents)
@@ -1369,6 +1444,30 @@ def opt_out_lines(str_src: str) -> frozenset:
 
 def file_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures: tuple) -> list:
 	"""Return every unprefixed, non-exempt binding in one file.
+
+	Parameters
+	----------
+	path_file : pathlib.Path
+		A ``.py`` file.
+	tuple_prefixes : tuple of str
+		The table vocabulary.
+	tuple_fixtures : tuple of str
+		The pytest-injected fixture names.
+
+	Returns
+	-------
+	list of tuple
+		``(lineno, name, scope_kind, source)`` per finding.
+	"""
+	try:
+		return tree_findings(path_file, tuple_prefixes, tuple_fixtures)
+	finally:
+		DICT_OVERRIDE_CACHE.clear()
+		DICT_SCOPE_CACHE.clear()
+
+
+def tree_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures: tuple) -> list:
+	"""Parse one file and list its findings; ``file_findings`` scopes the id-keyed caches.
 
 	Parameters
 	----------
@@ -1460,8 +1559,9 @@ def python_files(list_argv: list, list_errors: list | None = None) -> list:
 	Parameters
 	----------
 	list_argv : list of str
-		Explicit filenames (as pre-commit passes them); empty means every ``.py`` under
-		``src/``, ``tests/`` and ``bin/``.
+		Explicit filenames (as pre-commit passes them) or directories, which are expanded to
+		their ``.py`` files so a directory argument is never a vacuous pass; empty means every
+		``.py`` under ``src/``, ``tests/`` and ``bin/``.
 	list_errors : list or None
 		Receives the ``OSError`` of every directory the full scan could not read, so the gate
 		can fail instead of silently passing over files it never saw.
@@ -1472,10 +1572,18 @@ def python_files(list_argv: list, list_errors: list | None = None) -> list:
 		Sorted ``.py`` paths.
 	"""
 	if list_argv:
-		list_given = [
-			pathlib.Path(str_arg).resolve() for str_arg in list_argv if str_arg.endswith(".py")
-		]
-		return sorted(path_file for path_file in list_given if in_scan_dirs(path_file))
+		list_given = []
+		for str_arg in list_argv:
+			path_arg = pathlib.Path(str_arg).resolve()
+			if path_arg.is_dir():
+				list_given.extend(path_arg.rglob("*.py"))
+			elif str_arg.endswith(".py"):
+				list_given.append(path_arg)
+		return sorted(
+			path_file
+			for path_file in list_given
+			if in_scan_dirs(path_file) and "__pycache__" not in path_file.parts
+		)
 	list_paths = []
 	for str_dir in TUPLE_SCAN_DIRS:
 		if not (PATH_ROOT / str_dir).is_dir():

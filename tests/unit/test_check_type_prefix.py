@@ -5,6 +5,7 @@ Loaded by path (``bin/`` is not an importable package). Each case writes a tiny 
 source with the exemption withdrawn is reported.
 """
 
+import ast
 import functools
 import importlib.util
 from pathlib import Path
@@ -248,7 +249,7 @@ def test_local_base_override_is_flagged(tmp_path: Path, monkeypatch: pytest.Monk
 	(path_pkg / "__init__.py").write_text(
 		"class Base:\n\tdef default(self, o):\n\t\treturn 1\n", encoding="utf-8"
 	)
-	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path)
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
 	monkeypatch.syspath_prepend(str(tmp_path / "src"))
 	str_src = (
 		"from localpkg_411 import Base\nclass E(Base):\n\tdef default(self, o):\n\t\treturn 1\n"
@@ -1050,16 +1051,14 @@ def test_unreadable_directory_fails_the_full_scan(
 ) -> None:
 	"""A directory the walk cannot read lands in ``list_errors``, whatever the platform or user."""
 	(tmp_path / "bin").mkdir()
-	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path)
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
 	monkeypatch.setattr(cls_ctp.os, "walk", _walk_denied)
 	list_errors = []
 	cls_ctp.python_files([], list_errors)
 	assert list_errors == [_CLS_DENIED]
 
 
-def test_gate_exits_4_when_the_scan_hit_an_unreadable_directory(
-	tmp_path: Path, capsys: pytest.CaptureFixture
-) -> None:
+def test_gate_exits_4_when_the_scan_hit_an_unreadable_directory() -> None:
 	"""``run_gate`` counts a scan error as broken input even with no file to parse."""
 	list_errors = [PermissionError(13, "Permission denied", "bin/locked")]
 	assert cls_ctp.run_gate([], _prefixes(), (), list_errors) == cls_ctp.INT_INPUT_UNREADABLE
@@ -1191,3 +1190,71 @@ def test_import_after_a_local_definition_restores_the_factory(tmp_path: Path) ->
 		"def TypeVar(str_name):\n\treturn str_name\nfrom typing import TypeVar\nT = TypeVar('T')\n"
 	)
 	assert _names(tmp_path, str_src) == []
+
+
+def test_typevar_call_before_a_later_local_rebinding_stays_exempt(tmp_path: Path) -> None:
+	"""The factory in effect on the call's line decides, not the one left at the end."""
+	str_src = (
+		"from typing import TypeVar\nT = TypeVar('T')\ndef TypeVar(str_name):\n\treturn str_name\n"
+	)
+	assert _names(tmp_path, str_src) == []
+
+
+def test_local_call_before_a_later_typing_import_is_flagged(tmp_path: Path) -> None:
+	"""A call to the local function is a value even though the typing import comes later."""
+	str_src = (
+		"def TypeVar(str_name):\n\treturn str_name\nvalue = TypeVar('a')\n"
+		"from typing import TypeVar\n"
+	)
+	assert _names(tmp_path, str_src) == ["value"]
+
+
+def test_function_body_sees_the_end_state_factory(tmp_path: Path) -> None:
+	"""A function body runs when called, so the module's final binding decides there."""
+	str_src = "def fn_make():\n\tT = TypeVar('T')\n\treturn T\nfrom typing import TypeVar\n"
+	assert _names(tmp_path, str_src) == []
+
+
+def test_module_statements_lists_handler_and_case_bodies_once() -> None:
+	"""A statement under ``except`` or ``case`` is visited exactly once."""
+	cls_tree = ast.parse(
+		"try:\n\tpass\nexcept ValueError:\n\tx = 1\nmatch 1:\n\tcase 1:\n\t\ty = 2\n"
+	)
+	list_nodes = cls_ctp.module_statements(cls_tree)
+	assert len(list_nodes) == len({id(cls_node) for cls_node in list_nodes})
+
+
+def test_caches_are_empty_after_file_findings(tmp_path: Path) -> None:
+	"""The id-keyed caches never outlive the tree they describe."""
+	_names(tmp_path, "class Foo(Exception):\n\tdef fn_run(self, x):\n\t\treturn x\n")
+	assert (cls_ctp.DICT_SCOPE_CACHE, cls_ctp.DICT_OVERRIDE_CACHE) == ({}, {})
+
+
+def test_directory_argument_is_expanded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""A directory argument checks its files instead of passing over zero of them."""
+	path_dir = tmp_path / "bin"
+	path_dir.mkdir()
+	(path_dir / "a.py").write_text("x = 1\n", encoding="utf-8")
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	assert cls_ctp.python_files([str(path_dir)]) == [(path_dir / "a.py").resolve()]
+
+
+def test_class_level_collect_ignore_keeps_the_rule(tmp_path: Path) -> None:
+	"""Pytest reads ``collect_ignore`` only at module level; a class attribute is ours."""
+	assert _names(tmp_path, "class Foo:\n\tcollect_ignore = []\n") == ["collect_ignore"]
+
+
+class _ClsHostileMeta(type):
+	"""A metaclass whose attribute lookup raises an exception ``getattr`` does not expect."""
+
+	def __getattr__(cls, str_name: str) -> None:
+		raise RuntimeError(str_name)
+
+
+class _ClsHostile(metaclass=_ClsHostileMeta):
+	"""A third-party-like base that crashes on introspection."""
+
+
+def test_base_method_params_survives_any_exception() -> None:
+	"""A base whose attribute lookup raises something odd exempts nothing, never crashes."""
+	assert cls_ctp.base_method_params(_ClsHostile, "fn_missing") == frozenset()
