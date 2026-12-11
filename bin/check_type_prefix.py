@@ -46,7 +46,7 @@ library types in ``DICT_ANNOTATION_PREFIX``.
 
 Usage::
 
-    python bin/check_type_prefix.py [FILE ...]   # exit 1 on a naming finding
+    python bin/check_type_prefix.py [FILE | DIR ...]   # exit 1 on a naming finding
     python bin/check_type_prefix.py --report     # per-area counts, never fails
     python bin/check_type_prefix.py --mismatches # prefix-vs-annotation disagreements
 
@@ -97,6 +97,10 @@ TUPLE_FRAMEWORK_NAMES = (
 TUPLE_MODULE_ONLY_NAMES = ("collect_ignore", "collect_ignore_glob")
 TUPLE_TYPE_FACTORIES = ("TypeVar", "ParamSpec", "TypeVarTuple", "NewType")
 TUPLE_TYPING_MODULES = ("typing", "typing_extensions")
+TUPLE_TYPE_DECLARERS = (*TUPLE_TYPE_FACTORIES, "TypeAlias")
+INT_INTERNAL_ERROR = 5
+FN_WALK = os.walk
+FN_PARSE = ast.parse
 DICT_SCOPE_CACHE = {}
 DICT_OVERRIDE_CACHE = {}
 DICT_ANNOTATION_PREFIX = {
@@ -197,6 +201,43 @@ def fixture_public_name(cls_func: ast.FunctionDef | ast.AsyncFunctionDef) -> str
 	return cls_func.name
 
 
+def note_unreadable(cls_error: OSError) -> None:
+	"""Tell stderr that a directory could not be listed while walking.
+
+	Parameters
+	----------
+	cls_error : OSError
+		The error ``os.walk`` hands to its ``onerror`` callback.
+	"""
+	print(
+		f"{cls_error.filename}: cannot read the directory ({cls_error.strerror})", file=sys.stderr
+	)
+
+
+def walk_python_files(path_root: pathlib.Path, fn_onerror: object) -> list:
+	"""List the ``.py`` files under a directory, reporting every subtree the walk cannot read.
+
+	Parameters
+	----------
+	path_root : pathlib.Path
+		The directory to walk.
+	fn_onerror : callable
+		Receives the ``OSError`` of each directory that cannot be listed, so none is skipped
+		in silence (``Path.rglob`` has no such channel).
+
+	Returns
+	-------
+	list of pathlib.Path
+		Every ``.py`` file found, unsorted.
+	"""
+	return [
+		pathlib.Path(str_root, str_name)
+		for str_root, _, list_names in FN_WALK(path_root, onerror=fn_onerror)
+		for str_name in list_names
+		if str_name.endswith(".py")
+	]
+
+
 def fixture_names_in(path_dir: pathlib.Path) -> list:
 	"""Collect the names of ``@fixture`` / ``@pytest.fixture`` functions under a directory.
 
@@ -211,9 +252,11 @@ def fixture_names_in(path_dir: pathlib.Path) -> list:
 		Function names carrying a ``fixture`` decorator, bare, attribute or called.
 	"""
 	list_names = []
-	for path_file in [path_dir] if path_dir.is_file() else path_dir.rglob("*.py"):
+	for path_file in (
+		[path_dir] if path_dir.is_file() else walk_python_files(path_dir, note_unreadable)
+	):
 		try:
-			cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
+			cls_tree = FN_PARSE(path_file.read_text(encoding="utf-8"))
 		except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
 			print(f"fixture registry: skipped unparsable {path_file}", file=sys.stderr)
 			continue
@@ -983,17 +1026,21 @@ def own_nodes(cls_root: ast.AST) -> list:
 	Returns
 	-------
 	list of ast.AST
-		Descendants, minus nested statements (listed on their own), lambdas and comprehensions
-		(their targets live in their own scope).
+		Descendants, minus nested statements (listed on their own) and lambdas. A comprehension's
+		own targets live in its scope, but its walrus targets bind here, so only those are kept.
 	"""
 	list_found = []
 	list_stack = list(ast.iter_child_nodes(cls_root))
 	while list_stack:
 		cls_node = list_stack.pop()
-		if isinstance(
-			cls_node,
-			(ast.stmt, ast.Lambda, ast.ExceptHandler, ast.match_case, *TUPLE_COMPREHENSIONS),
-		):
+		if isinstance(cls_node, TUPLE_COMPREHENSIONS):
+			list_found.extend(
+				cls_walrus.target
+				for cls_walrus in ast.walk(cls_node)
+				if isinstance(cls_walrus, ast.NamedExpr)
+			)
+			continue
+		if isinstance(cls_node, ast.stmt | ast.Lambda | ast.ExceptHandler | ast.match_case):
 			continue
 		list_found.append(cls_node)
 		list_stack.extend(ast.iter_child_nodes(cls_node))
@@ -1059,7 +1106,7 @@ def typing_import_names(cls_node: ast.AST) -> tuple:
 	Returns
 	-------
 	tuple
-		``(factory aliases, typing module aliases)``; both empty for any other node.
+		``(factory and TypeAlias aliases, typing module aliases)``; both empty for any other node.
 	"""
 	if (
 		isinstance(cls_node, ast.ImportFrom)
@@ -1069,7 +1116,7 @@ def typing_import_names(cls_node: ast.AST) -> tuple:
 		return [
 			cls_alias.asname or cls_alias.name
 			for cls_alias in cls_node.names
-			if cls_alias.name in TUPLE_TYPE_FACTORIES
+			if cls_alias.name in TUPLE_TYPE_DECLARERS
 		], []
 	if isinstance(cls_node, ast.Import):
 		return [], [
@@ -1141,25 +1188,32 @@ def factories_at(cls_node: ast.AST, dict_parents: dict, tuple_states: tuple) -> 
 	return tuple_end
 
 
-def typing_factories(cls_tree: ast.Module) -> tuple:
-	"""Find the module-scope names that still mean the typing type factories at the end.
+def is_type_alias_annotation(cls_annotation: ast.expr, tuple_factories: tuple) -> bool:
+	"""Return whether an annotation is the typing ``TypeAlias`` as the file's imports bind it.
 
 	Parameters
 	----------
-	cls_tree : ast.Module
-		A parsed source file.
+	cls_annotation : ast.expr
+		The annotation of an annotated assignment.
+	tuple_factories : tuple
+		The ``(aliases, typing module aliases)`` in effect where the assignment runs.
 
 	Returns
 	-------
-	tuple
-		``(factory aliases, typing module aliases)``: ``from typing import TypeVar as TV`` gives
-		``{"TV"}``, ``import typing as t`` gives ``{"t"}``. Resolved in source order over every
-		module-scope binding form (assignment, ``def``, ``class``, ``for``, ``with``, ``except``,
-		walrus, ``import``, ``match`` capture, ``del``): a later binding of the same name drops it.
-		An import inside a function binds no module-scope name.
+	bool
+		True for ``TypeAlias`` (or its ``as`` alias) imported from ``typing``, and for
+		``typing.TypeAlias``. Never true by spelling alone: a function-local
+		``data: TypeAlias = load()`` runs without any import, so it stays a value.
 	"""
-	tuple_aliases, tuple_typing_modules = typing_factory_states(cls_tree)[1]
-	return list(tuple_aliases), list(tuple_typing_modules)
+	list_aliases, list_typing_modules = tuple_factories
+	if isinstance(cls_annotation, ast.Name):
+		return cls_annotation.id in list_aliases
+	return (
+		isinstance(cls_annotation, ast.Attribute)
+		and cls_annotation.attr == "TypeAlias"
+		and isinstance(cls_annotation.value, ast.Name)
+		and cls_annotation.value.id in list_typing_modules
+	)
 
 
 def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories: tuple) -> bool:
@@ -1185,7 +1239,7 @@ def is_type_declaration(cls_name: ast.Name, dict_parents: dict, tuple_factories:
 	"""
 	cls_parent = dict_parents.get(cls_name)
 	if isinstance(cls_parent, ast.AnnAssign):
-		return annotation_key(cls_parent.annotation) == "TypeAlias"
+		return is_type_alias_annotation(cls_parent.annotation, tuple_factories)
 	if not (isinstance(cls_parent, ast.Assign) and isinstance(cls_parent.value, ast.Call)):
 		return False
 	cls_func = cls_parent.value.func
@@ -1483,11 +1537,9 @@ def tree_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 	list of tuple
 		``(lineno, name, scope_kind, source)`` per finding.
 	"""
-	DICT_OVERRIDE_CACHE.clear()
-	DICT_SCOPE_CACHE.clear()
 	try:
 		str_src = path_file.read_text(encoding="utf-8")
-		cls_tree = ast.parse(str_src, filename=str(path_file))
+		cls_tree = FN_PARSE(str_src, filename=str(path_file))
 		dict_opt_out = dict.fromkeys(opt_out_lines(str_src))
 	except OSError:
 		return [(0, "<unreadable>", "module", "io")]
@@ -1504,6 +1556,17 @@ def tree_findings(path_file: pathlib.Path, tuple_prefixes: tuple, tuple_fixtures
 		str_kind = "function" if str_source == "param" else scope_kind(cls_node, dict_parents)
 		list_found.append((int_line, str_name, str_kind, str_source))
 	return list_found
+
+
+def note_skipped(path_file: pathlib.Path) -> None:
+	"""Tell stderr that a measurement mode could not read or parse a file.
+
+	Parameters
+	----------
+	path_file : pathlib.Path
+		The skipped file.
+	"""
+	print(f"skipped (cannot read or parse): {show(path_file)}", file=sys.stderr)
 
 
 def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
@@ -1523,8 +1586,9 @@ def mismatch_findings(path_file: pathlib.Path, tuple_prefixes: tuple) -> list:
 		known type.
 	"""
 	try:
-		cls_tree = ast.parse(path_file.read_text(encoding="utf-8"))
+		cls_tree = FN_PARSE(path_file.read_text(encoding="utf-8"))
 	except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
+		note_skipped(path_file)
 		return []
 	list_found = []
 	dict_variadic = dict.fromkeys(
@@ -1571,32 +1635,66 @@ def python_files(list_argv: list, list_errors: list | None = None) -> list:
 	list of pathlib.Path
 		Sorted ``.py`` paths.
 	"""
+	if list_errors is None:
+		list_errors = []
 	if list_argv:
-		list_given = []
-		for str_arg in list_argv:
-			path_arg = pathlib.Path(str_arg).resolve()
-			if path_arg.is_dir():
-				list_given.extend(path_arg.rglob("*.py"))
-			elif str_arg.endswith(".py"):
-				list_given.append(path_arg)
-		return sorted(
-			path_file
-			for path_file in list_given
-			if in_scan_dirs(path_file) and "__pycache__" not in path_file.parts
-		)
-	list_paths = []
-	for str_dir in TUPLE_SCAN_DIRS:
-		if not (PATH_ROOT / str_dir).is_dir():
-			continue
-		for str_root, _, list_names in os.walk(
-			PATH_ROOT / str_dir, onerror=list_errors.append if list_errors is not None else None
-		):
-			list_paths.extend(
-				pathlib.Path(str_root, str_name)
-				for str_name in list_names
-				if str_name.endswith(".py")
-			)
+		list_paths = explicit_files(list_argv, list_errors)
+	else:
+		list_paths = []
+		for str_dir in TUPLE_SCAN_DIRS:
+			if (PATH_ROOT / str_dir).is_dir():
+				list_paths.extend(walk_python_files(PATH_ROOT / str_dir, list_errors.append))
 	return sorted(path_file for path_file in list_paths if "__pycache__" not in path_file.parts)
+
+
+def expand_directory(path_dir: pathlib.Path, list_errors: list) -> list:
+	"""Expand one directory argument, or record why it cannot be checked.
+
+	Parameters
+	----------
+	path_dir : pathlib.Path
+		An existing directory.
+	list_errors : list
+		Receives the ``OSError`` of an unreadable subtree, or one for a directory outside
+		``TUPLE_SCAN_DIRS``: naming it would check nothing and read as a pass.
+
+	Returns
+	-------
+	list of pathlib.Path
+		The ``.py`` files under it, empty for a directory outside the scan directories.
+	"""
+	if in_scan_dirs(path_dir):
+		return walk_python_files(path_dir, list_errors.append)
+	list_errors.append(
+		OSError(0, "outside the scan directories, nothing was checked", str(path_dir))
+	)
+	return []
+
+
+def explicit_files(list_argv: list, list_errors: list) -> list:
+	"""Expand the command-line arguments into the files the gate will check.
+
+	Parameters
+	----------
+	list_argv : list of str
+		Filenames and directories.
+	list_errors : list
+		Receives an ``OSError`` for every directory that cannot be read, and for a directory
+		outside ``TUPLE_SCAN_DIRS``: naming it would check nothing and read as a pass.
+
+	Returns
+	-------
+	list of pathlib.Path
+		The ``.py`` files inside the scan directories.
+	"""
+	list_given = []
+	for str_arg in list_argv:
+		path_arg = pathlib.Path(str_arg).resolve()
+		if path_arg.is_dir():
+			list_given.extend(expand_directory(path_arg, list_errors))
+		elif str_arg.endswith(".py"):
+			list_given.append(path_arg)
+	return [path_file for path_file in list_given if in_scan_dirs(path_file)]
 
 
 def in_scan_dirs(path_file: pathlib.Path) -> bool:
@@ -1797,19 +1895,40 @@ def run_gate(
 
 
 def main(list_argv: list) -> int:
-	"""Run the gate, the report or the mismatch measurement.
+	"""Run the gate, the report or the mismatch measurement, never exiting 1 by accident.
 
 	Parameters
 	----------
 	list_argv : list of str
-		``--report``, ``--mismatches`` or filenames.
+		``--report``, ``--mismatches``, filenames or directories.
 
 	Returns
 	-------
 	int
 		1 when the check finds an unprefixed name, 2 for an unknown option, 3 when the prefix
-		table cannot be read and 4 when a scanned file cannot be read or parsed (so broken input
-		never looks like a finding), otherwise 0.
+		table cannot be read, 4 when a scanned file or directory cannot be read or parsed (so
+		broken input never looks like a finding), 5 when the script itself crashes (an uncaught
+		exception would otherwise exit 1, the findings code), otherwise 0.
+	"""
+	try:
+		return run_main(list_argv)
+	except Exception as cls_exc:  # noqa: BLE001
+		print(f"internal error: {type(cls_exc).__name__}: {cls_exc}", file=sys.stderr)
+		return INT_INTERNAL_ERROR
+
+
+def run_main(list_argv: list) -> int:
+	"""Dispatch the command line to the gate, the report or the mismatch measurement.
+
+	Parameters
+	----------
+	list_argv : list of str
+		``--report``, ``--mismatches``, filenames or directories.
+
+	Returns
+	-------
+	int
+		The exit code, as documented on ``main``.
 	"""
 	bool_report = "--report" in list_argv
 	bool_mismatches = "--mismatches" in list_argv

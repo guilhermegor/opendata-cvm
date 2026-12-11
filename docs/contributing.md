@@ -59,7 +59,9 @@ poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação
 
 Códigos de saída: `0` limpo, `1` achados de nome numa varredura legível, `2` opção
 desconhecida, `3` tabela de prefixos ilegível (também com `--report`), `4` arquivo ou diretório
-que não pôde ser lido ou analisado. A entrada quebrada vence: se houver achados de nome **e**
+que não pôde ser lido ou analisado (inclusive um diretório passado como argumento fora de
+`src/`, `tests/` e `bin/`, que não verificaria nada), `5` falha interna do script (uma exceção
+não tratada sairia com `1`, o código dos achados). A entrada quebrada vence: se houver achados de nome **e**
 um arquivo ilegível, os achados são impressos e o código ainda é `4`.
 
 Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de função definida
@@ -83,7 +85,7 @@ são, e quando são API pública exigem `# prefix-ok: <motivo>`.
 ⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) só
 localiza e lê os arquivos dos plugins instalados, sem importá-los; já a resolução das
 classes-base **importa** o módulo da base de terceiros, então executa os efeitos colaterais
-de importação dele. Rode a guarda no
+de importação dele (inclusive qualquer saída que ele imprima). Rode a guarda no
 ambiente do Poetry (`poetry run`; no pre-commit, `language: system` com a entrada
 `bash bin/poetry_exec.sh run python bin/check_type_prefix.py`, pois `language: system` sozinho
 não seleciona o ambiente do Poetry), nunca num venv

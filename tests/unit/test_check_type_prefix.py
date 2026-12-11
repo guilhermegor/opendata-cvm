@@ -1052,7 +1052,7 @@ def test_unreadable_directory_fails_the_full_scan(
 	"""A directory the walk cannot read lands in ``list_errors``, whatever the platform or user."""
 	(tmp_path / "bin").mkdir()
 	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
-	monkeypatch.setattr(cls_ctp.os, "walk", _walk_denied)
+	monkeypatch.setattr(cls_ctp, "FN_WALK", _walk_denied)
 	list_errors = []
 	cls_ctp.python_files([], list_errors)
 	assert list_errors == [_CLS_DENIED]
@@ -1136,7 +1136,7 @@ def test_mismatches_survive_a_recursion_error(
 	"""A pathological file does not abort ``--mismatches``: it is skipped like a syntax error."""
 	path_file = tmp_path / "m.py"
 	path_file.write_text("x = 1\n", encoding="utf-8")
-	monkeypatch.setattr(cls_ctp.ast, "parse", Mock(side_effect=RecursionError))
+	monkeypatch.setattr(cls_ctp, "FN_PARSE", Mock(side_effect=RecursionError))
 	assert cls_ctp.mismatch_findings(path_file, _prefixes()) == []
 
 
@@ -1258,3 +1258,84 @@ class _ClsHostile(metaclass=_ClsHostileMeta):
 def test_base_method_params_survives_any_exception() -> None:
 	"""A base whose attribute lookup raises something odd exempts nothing, never crashes."""
 	assert cls_ctp.base_method_params(_ClsHostile, "fn_missing") == frozenset()
+
+
+def test_type_alias_without_a_typing_import_is_flagged(tmp_path: Path) -> None:
+	"""A function-local ``data: TypeAlias = load()`` runs without any import: it is a value."""
+	assert _names(tmp_path, "def int_f():\n\tdata: TypeAlias = load()\n") == ["data"]
+
+
+def test_type_alias_through_the_typing_module_is_exempt(tmp_path: Path) -> None:
+	"""Negative control: ``typing.TypeAlias`` resolves through the module import."""
+	assert _names(tmp_path, "import typing\nAlias: typing.TypeAlias = int\n") == []
+
+
+def test_type_alias_imported_under_another_name_is_exempt(tmp_path: Path) -> None:
+	"""Negative control: ``from typing import TypeAlias as TA`` still resolves."""
+	assert _names(tmp_path, "from typing import TypeAlias as TA\nAlias: TA = int\n") == []
+
+
+def test_walrus_in_a_comprehension_rebinds_a_typing_factory(tmp_path: Path) -> None:
+	"""A comprehension's walrus binds in the enclosing module scope, like the scope walker says."""
+	str_src = (
+		"from typing import TypeVar\nlist_x = [(TypeVar := str) for _ in range(1)]\n"
+		"value = TypeVar('a')\n"
+	)
+	assert "value" in _names(tmp_path, str_src)
+
+
+def test_unexpected_crash_exits_with_its_own_code(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""An uncaught exception would exit 1, the findings code; ``main`` maps it to 5."""
+	monkeypatch.setattr(cls_ctp, "python_files", Mock(side_effect=RuntimeError("boom")))
+	assert cls_ctp.main([]) == cls_ctp.INT_INTERNAL_ERROR
+
+
+def test_unexpected_crash_is_reported_on_stderr(
+	monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+	"""The crash message names the exception, so it is not mistaken for a naming finding."""
+	monkeypatch.setattr(cls_ctp, "python_files", Mock(side_effect=RuntimeError("boom")))
+	cls_ctp.main([])
+	assert "internal error: RuntimeError: boom" in capsys.readouterr().err
+
+
+def test_unreadable_subdirectory_of_an_explicit_directory_is_an_error(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""An explicit directory is walked with an error channel, so a skipped subtree is reported."""
+	(tmp_path / "bin").mkdir()
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	monkeypatch.setattr(cls_ctp, "FN_WALK", _walk_denied)
+	list_errors = []
+	cls_ctp.python_files([str(tmp_path / "bin")], list_errors)
+	assert list_errors == [_CLS_DENIED]
+
+
+def test_explicit_directory_outside_the_scan_dirs_is_an_error(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""``docs/`` is not scanned, so naming it checks nothing and must not read as a pass."""
+	(tmp_path / "docs").mkdir()
+	monkeypatch.setattr(cls_ctp, "PATH_ROOT", tmp_path.resolve())
+	list_errors = []
+	cls_ctp.python_files([str(tmp_path / "docs")], list_errors)
+	assert len(list_errors) == 1
+
+
+def test_fixture_registry_reports_a_directory_it_cannot_read(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+	"""Plugin directories are walked with an error channel instead of a bare ``rglob``."""
+	monkeypatch.setattr(cls_ctp, "FN_WALK", _walk_denied)
+	cls_ctp.fixture_names_in(tmp_path)
+	assert "cannot read the directory" in capsys.readouterr().err
+
+
+def test_mismatches_note_the_file_they_skipped(
+	tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+	"""``--mismatches`` stays non-blocking but no longer skips a broken file in silence."""
+	path_file = tmp_path / "m.py"
+	path_file.write_text("def (:\n", encoding="utf-8")
+	cls_ctp.mismatch_findings(path_file, _prefixes())
+	assert "skipped" in capsys.readouterr().err
