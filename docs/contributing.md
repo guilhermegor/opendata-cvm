@@ -44,6 +44,60 @@ A CI roda os mesmos gates em cada pull request; mantenha-os verdes localmente an
 > `actionlint-py` é *sdist-only* e baixa o binário em tempo de build, o que colocaria um download
 > dentro de todo `poetry install`, nas três matrizes de SO.
 
+## Guarda de prefixo de tipo
+
+`bin/check_type_prefix.py` verifica a regra de nomes da tabela "Naming conventions" de
+`.claude/CLAUDE.md` (o vocabulário de prefixos é lido dessa tabela, nunca duplicado). Ainda
+**não** está ligado ao pre-commit nem ao CI: a árvore tem milhares de violações até as
+renomeações (#407 a #410) terminarem.
+
+```bash
+poetry run python bin/check_type_prefix.py [ARQUIVO ...]  # exit 1 se houver achado de nome
+poetry run python bin/check_type_prefix.py --report       # contagem por área, sai 0 mesmo com achados
+poetry run python bin/check_type_prefix.py --mismatches   # prefixo x anotação (medição)
+```
+
+Códigos de saída: `0` limpo, `1` achados de nome numa varredura legível, `2` opção
+desconhecida, `3` tabela de prefixos ilegível (também com `--report`), `4` arquivo ou diretório
+que não pôde ser lido ou analisado (inclusive um argumento inexistente ou um diretório, como a raiz `.`, fora de
+`src/`, `tests/` e `bin/`, que não verificaria nada), `5` falha interna do script (uma exceção
+não tratada sairia com `1`, o código dos achados). A entrada quebrada vence: se houver achados de nome **e**
+um arquivo ilegível, os achados são impressos e o código ainda é `4`.
+
+`--report` e `--mismatches` são medições: imprimem as entradas puladas em stderr mas saem
+com `0` por elas e pelos achados, enquanto opção desconhecida (`2`), tabela ilegível (`3`) e
+falha interna (`5`) continuam falhando. Um relatório incompleto se lê pelas linhas
+`skipped`, não pelo código de saída.
+
+Isentos: `_`, dunders, `self`/`cls` apenas como primeiro parâmetro de método de instância ou de classe definido
+diretamente no corpo de uma classe (num `@staticmethod` o Python não injeta nada, então é
+reportado, assim como `for cls in ...` e `self = ...`), fixtures do pytest e de plugins instalados pedidas, **sem valor padrão**, por
+funções `test_*`/`@fixture` em `tests/` (`tmp_path=None` é reportado: o pytest não injeta), parâmetros de funções de hook `pytest_*` num `conftest.py` em `tests/`,
+`model_config`/`pytestmark`/`pytest_plugins` em escopo de módulo ou classe (vale o escopo
+mais próximo: uma classe dentro de função continua sendo classe), `collect_ignore`/`collect_ignore_glob` só em escopo de módulo (o pytest só os lê ali), nomes que declaram um tipo (`X: TypeAlias = ...`, `type X = ...` e chamadas ao `TypeVar`/
+`ParamSpec`/`TypeVarTuple`/`NewType` importados do `typing`, só em escopo de módulo e valendo o que o nome significa na linha da chamada; dentro de função, lambda ou classe a chamada é verificada como qualquer outra, use `# prefix-ok:`), e, num método (não dunder) que sobrescreve um método de classe-base de terceiros, só os
+parâmetros que o método da base aceita por palavra-chave (os somente-posicionais, como o `data` de
+`XMLParser.feed`, ficam sob a regra) (um parâmetro que o override
+acrescenta continua exigindo prefixo).
+A classe-base é resolvida pelos imports visíveis no escopo da própria classe; uma base
+local intermediária não é seguida, então o método que herda de terceiros através dela é
+reportado (use `# prefix-ok: <motivo>` nesse caso).
+
+Um nome que a biblioteca publica (por exemplo o parâmetro público `date_ref`, cuja renomeação
+quebraria os consumidores) sai da guarda por linha, com motivo obrigatório, no mesmo molde do
+`# dtype-ok:`: `# prefix-ok: <motivo>`. Atributos de instância (`self.x = ...`) não são
+verificados; já os campos declarados no corpo da classe (dataclass, NamedTuple, Enum, TypedDict)
+são, e quando são API pública exigem `# prefix-ok: <motivo>`.
+
+⚠️ O resultado depende do ambiente: o registro de fixtures (entry points `pytest11`) só
+localiza e lê os arquivos dos plugins instalados, sem importá-los; já a resolução das
+classes-base **importa** o módulo da base de terceiros, então executa os efeitos colaterais
+de importação dele (inclusive qualquer saída que ele imprima). Rode a guarda no
+ambiente do Poetry (`poetry run`; no pre-commit, `language: system` com a entrada
+`bash bin/poetry_exec.sh run python bin/check_type_prefix.py`, pois `language: system` sozinho
+não seleciona o ambiente do Poetry), nunca num venv
+isolado do pre-commit sem as dependências do projeto, ou o resultado diverge do CI.
+
 ## Servindo a documentação localmente
 
 ```bash
