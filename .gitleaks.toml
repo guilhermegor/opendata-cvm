@@ -1,0 +1,17 @@
+title = "opendata-cvm gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "narrow, reasoned entries only"
+
+paths = [
+  '''(^|/)\.gitleaks\.toml$''',
+]
+
+stopwords = [
+  "your-key-here",
+  "your-secret-here",
+  "your-token-here",
+]
