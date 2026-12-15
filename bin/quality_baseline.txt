@@ -2,7 +2,6 @@
 # <guard> <count> <path>. A count may only go DOWN; regenerate a guard's rows with
 # `python bin/quality_ratchet.py <guard> --write-baseline <guard command>`.
 dead-code 1 src/opendata_cvm/_internal/utils/http_downloader.py
-function-length 1 tasks.sh
 complexity 1 bin/check_docs_sections.py
 complexity 1 bin/check_docstrings.py
 complexity 1 bin/sweep_stale_branches.py

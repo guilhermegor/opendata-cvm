@@ -77,7 +77,6 @@ main() {
 	fi
 
 	mapfile -t list_files < <(find bin -name '*.sh' -type f)
-	list_files+=(tasks.sh)
 
 	run_shellcheck
 	run_shfmt

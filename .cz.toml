@@ -1,6 +1,6 @@
 [tool.commitizen]
 # Conventional-commit driven changelog. The version comes from the git tag
-# (poetry-dynamic-versioning); `cz changelog` (via `make changelog`) groups commits by tag.
+# (poetry-dynamic-versioning); `cz changelog` (via `poe changelog`) groups commits by tag.
 # Releases are cut by the CI release workflows (tag -> build -> publish), not a hand-run bump.
 name = "cz_conventional_commits"
 version_provider = "poetry"
