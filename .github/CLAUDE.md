@@ -29,6 +29,11 @@ change in the other **in the same commit**.
 - **CI only** → the failure surfaces minutes later on a pushed branch instead of
   failing fast on the developer's machine, and can't be run offline.
 
+`check_clean_index.sh` is the one gate whose CI step cannot fail: a fresh checkout always has an
+empty index. Its CI step exists only so the gate is listed in both places; the real protection is the
+pre-push hook (`SKIP=check-clean-index git push` is the narrow escape), so do not count the CI step
+as coverage.
+
 CI runs its gates as **explicit steps** (it does *not* invoke `pre-commit run`), so
 adding a hook to `.pre-commit-config.yaml` does **not** automatically cover CI — you
 must add the matching step to `tests.yaml` yourself. The canonical set to keep

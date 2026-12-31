@@ -176,6 +176,26 @@ ensaio a menos que receba `--apply`; o `--apply` grava arquivos numa branch
 sem conflito, e sai com código 1 caso contrário. Veja [Atualização do template](docs/template-updates.md)
 para os limites conhecidos.
 
+### Guards de documentação e higiene
+
+Também importados do `python-common` do BlueprintX. Cada guard é um hook de pre-commit e tem um
+passo equivalente no CI. Todos passam na árvore atual, então nenhum precisa de baseline:
+
+| Guard | Regra | Escape hatch |
+|---|---|---|
+| `check_docs_code_refs.py` | um `from x import y` absoluto em um bloco `python` de `docs/` ou `README.md` resolve contra `src/` | `<!-- docs-refs-ok: <motivo> -->` acima do bloco |
+| `check_docs_gap.py` | toda página publicada de `docs/` está no `nav` do `mkdocs.yml` e o `nav` tem no máximo 8 entradas no topo. Se `docs/CLAUDE.md` tiver uma tabela `## 1. File index`, ela também precisa listar toda página (hoje o arquivo não tem essa tabela, então esta camada não roda) | `exclude_docs` para uma página que não deve ser publicada |
+| `check_identifier_masking.py` | nenhum CPF/CNPJ mascarado comparado direto em SQL (`=`, `!=`, `<>`), em `==`/`!=` ou em argumento nomeado (casa zero linhas e não levanta erro). Não cobre `IN`, `LIKE`, `BETWEEN` nem `.eq`, `.isin` e `.loc` do pandas | `# identifier-mask-ok: <motivo>` |
+| `check_secrets.sh` | o gitleaks não encontra segredo (mudanças staged no hook, histórico completo no CI, que faz checkout com `fetch-depth: 0`) | uma entrada estreita e justificada em `.gitleaks.toml`. A própria `.gitleaks.toml` está na allowlist de caminhos, então nunca cole um segredo nela |
+| `check_clean_index.sh` | hook de pre-push e passo de CI: o índice está vazio, porque um commit rejeitado o deixa populado e o push enviaria o commit anterior | `SKIP=check-clean-index git push` (pula só este hook) |
+
+`check_secrets.sh` é ignorado localmente quando o `gitleaks` não está instalado; o `.gitleaks.toml` usa `[[allowlists]]`, que exige o gitleaks 8.25 ou mais novo (o CI fixa a 8.30.1), e uma versão mais antiga falha como erro de ferramenta, nunca como "sem vazamentos"; o CI define
+`GITLEAKS_REQUIRED=1`, então a falta do binário falha lá. O `secret_scan.yaml` adiciona o
+GitGuardian por cima quando o segredo `GITGUARDIAN_API_KEY` existe e avisa quando ele não existe.
+O esqueleto que o gate de docs impõe é declarado em `docs/.docs-skeleton.yaml` e mantido em
+sincronia com `bin/check_docs_sections.py` por um teste unitário. Os scripts que rodam no job
+Windows do CI imprimem só ASCII, porque o console dele não codifica símbolos como o check.
+
 ## Processo de Pull Request
 
 1. **Abra uma issue primeiro**:
